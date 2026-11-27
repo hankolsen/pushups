@@ -1,9 +1,10 @@
 {
-	"extends": "$app/tsconfig",
-	"compilerOptions": {
-		"strict": true,
-		"exactOptionalPropertyTypes": true
-	},
-	"include": ["src", "vite.config.ts"],
-	"exclude": ["src/service-worker"]
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "types": ["$app/types", "node"]
+  },
+  "include": ["src", "vite.config.ts", "prettier.config.js", "eslint.config.js"],
+  "exclude": ["src/service-worker"]
 }

@@ -18,7 +18,7 @@ devices.
   recovery phrase for linking devices.
 - **Groups**: create a group, invite friends with a link, and compare pushups on a toplist (today, 7 days,
   30 days, this year, all time). See [Groups](#groups).
-- **Reset**: Settings → *Erase all data* wipes every account on the device and starts fresh. See [Reset](#reset).
+- **Reset**: Settings → _Erase all data_ wipes every account on the device and starts fresh. See [Reset](#reset).
 - **Streaks** that rest days don't break.
 - **Offline & installable**: add to your home screen; works without a connection.
 
@@ -55,8 +55,8 @@ Cloudflare's Git integration instead, set the build command to `pnpm build` and 
 
 ## Sync
 
-Evolu is multi-device through a **recovery phrase** instead of an account: *Settings → Show recovery phrase*
-on one device, then *Settings → Restore* on another.
+Evolu is multi-device through a **recovery phrase** instead of an account: _Settings → Show recovery phrase_
+on one device, then _Settings → Restore_ on another.
 
 Out of the box the app syncs through Evolu's free relay at `free.evoluhq.com`, which is **for testing and may
 delete data**. Before relying on it, run your own relay ([docs](https://www.evolu.dev/docs/relay)) and point
@@ -72,7 +72,7 @@ on a shared computer as private.
 
 ## Reset
 
-*Settings → Erase all data* opens a new, empty account, then deletes every account stored on this device
+_Settings → Erase all data_ opens a new, empty account, then deletes every account stored on this device
 (pushups, goal, groups). It first removes your name and daily totals from your groups and waits a few seconds
 for that to sync; offline, it warns you that the groups won't hear about it.
 
@@ -81,7 +81,7 @@ other devices that use the same phrase, or take back what group members already 
 
 ## Groups
 
-There is no server or account system, so a group is an Evolu *shared owner*: a key that everyone in the group
+There is no server or account system, so a group is an Evolu _shared owner_: a key that everyone in the group
 holds. The invite link is `/join#<key>`; the key sits in the URL fragment, so it never reaches the host that
 serves the app. Each member publishes **one total per day** into the group, and every device ranks the members
 locally. Publishing is debounced and only changed days are written.
@@ -105,9 +105,9 @@ publishing), `src/routes/groups` and `src/routes/join`.
 All logic lives in `src/lib/domain/` as pure, tested functions.
 
 - **Period**: a calendar year by default. With a custom start date it runs one year from that date (e.g. 15 Mar to 14 Mar).
-- **Plan**: the goal spread evenly over the period's *active* days (rest days excluded).
+- **Plan**: the goal spread evenly over the period's _active_ days (rest days excluded).
 - **Daily target**: what's still needed divided by the active days left including today, so it rises if you fall behind.
-- **Status**: *ahead* or *behind* if more than one planned day away from the plan, otherwise *on track*.
+- **Status**: _ahead_ or _behind_ if more than one planned day away from the plan, otherwise _on track_.
 - **Forecast**: total so far plus pace times remaining active days. The pace is shown two ways, the last 14 days
   and year-to-date. Today only counts toward pace once you've logged something.
 - **Data model**: sessions are an append-only log, and every total is derived. Two devices logging at the same
