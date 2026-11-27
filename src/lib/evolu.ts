@@ -203,7 +203,12 @@ export const appPromise = run.orThrow(
     auth: { type: 'InstantStart' },
     createFirstAppOwner: true,
     ...(RELAY_URL
-      ? { transports: [{ type: 'WebSocket' as const, url: WebSocketUrl.orThrow(RELAY_URL) }] }
+      ? {
+          transports: [
+            // `new URL` canonicalizes, e.g. adds the trailing slash a bare host needs.
+            { type: 'WebSocket' as const, url: WebSocketUrl.orThrow(new URL(RELAY_URL).href) },
+          ],
+        }
       : {}),
     indexes: (create) => [create('sessionDate').on('session').column('date')],
   }),
