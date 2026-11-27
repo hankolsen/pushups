@@ -51,7 +51,7 @@ phrase to see your pushups, and don't share group invite links made there.
 
 Unknown routes fall back to `index.html` (`not_found_handling: single-page-application`). To deploy from
 Cloudflare's Git integration instead, set the build command to `pnpm build` and the deploy command to
-`npx wrangler deploy`. `VITE_RELAY_URL` is inlined at build time, so set it as a build variable there too.
+`npx wrangler deploy`. `RELAY_URL` is inlined at build time, so set it as a build variable there too.
 
 ## Sync
 
@@ -63,7 +63,7 @@ delete data**. Before relying on it, run your own relay ([docs](https://www.evol
 the app at it:
 
 ```sh
-cp .env.example .env   # then set VITE_RELAY_URL=wss://your-relay.example.com
+cp .env.example .env   # then set RELAY_URL=wss://your-relay.example.com
 ```
 
 Keep your recovery phrase safe: it's the only way to get your data back on a new device. Evolu's data is
