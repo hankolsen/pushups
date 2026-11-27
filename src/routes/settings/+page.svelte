@@ -14,6 +14,7 @@
     formatRange,
   } from '#lib/format.js';
   import { getGroups } from '#lib/groups.svelte.js';
+  import { pwa } from '#lib/pwa.svelte.js';
   import { getStore } from '#lib/store.svelte.js';
 
   const store = getStore();
@@ -387,6 +388,23 @@
     </ul>
   {/if}
 </section>
+
+{#if pwa.canInstall}
+  <section class="card" aria-label="Install">
+    <h2>Install</h2>
+    {#if pwa.canPrompt}
+      <p class="muted small-text">
+        Add Pushups to your home screen or desktop. It opens in its own window and works offline.
+      </p>
+      <button class="btn primary" onclick={() => pwa.install()}>Install app</button>
+    {:else}
+      <p class="muted small-text">
+        To install Pushups, tap the Share button in your browser, then choose Add to Home Screen. It
+        opens in its own window and works offline.
+      </p>
+    {/if}
+  </section>
+{/if}
 
 <section class="card" aria-label="Reset">
   <h2>Reset</h2>

@@ -15,7 +15,10 @@ const SHELL = toPathname('./');
 
 // The built JS, CSS and wasm, plus everything in `static`. All of it can be served
 // from the cache without asking the network.
-const ASSETS = [...immutable, ...assets].map((asset) => toPathname(asset.path));
+// `_headers` configures Cloudflare and isn't served, so caching it would fail the install.
+const ASSETS = [...immutable, ...assets]
+  .map((asset) => toPathname(asset.path))
+  .filter((pathname) => !pathname.endsWith('/_headers'));
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
