@@ -32,6 +32,24 @@ pnpm preview      # serve the production build (service worker is only active he
 
 Stack: SvelteKit 3 (client-only SPA via `adapter-static`), Svelte 5 runes, TypeScript, Evolu, hand-rolled SVG charts.
 
+## Deploy to Cloudflare
+
+The build is a static SPA, so it's served by Cloudflare Workers static assets (see `wrangler.jsonc`).
+
+```sh
+pnpm wrangler login
+pnpm deploy       # vite build + wrangler deploy
+```
+
+To try a build without releasing it, run `pnpm deploy:preview`. It uploads a new version without promoting it
+and prints a `<version>-pushups.<subdomain>.workers.dev` preview URL (`preview_urls` in `wrangler.jsonc`).
+Each preview URL is its own origin, so it has its own local data: restore your account with the recovery
+phrase to see your pushups, and don't share group invite links made there.
+
+Unknown routes fall back to `index.html` (`not_found_handling: single-page-application`). To deploy from
+Cloudflare's Git integration instead, set the build command to `pnpm build` and the deploy command to
+`npx wrangler deploy`. `VITE_RELAY_URL` is inlined at build time, so set it as a build variable there too.
+
 ## Sync
 
 Evolu is multi-device through a **recovery phrase** instead of an account: *Settings → Show recovery phrase*

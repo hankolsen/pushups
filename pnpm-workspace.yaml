@@ -2,3 +2,4 @@ engineStrict: false
 nodeLinker: hoisted
 allowBuilds:
   esbuild: true
+  workerd: true
