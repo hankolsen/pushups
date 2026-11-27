@@ -1,13 +1,17 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { evoluAppState, ownerSyncStatusState } from '@evolu/svelte';
 	import { untrack } from 'svelte';
 	import { isDateString, periodOf, toDateString, yearOf } from '../../lib/domain/dates';
 	import { newSessions, parseImport, toCsv, toJson, type ParsedImport } from '../../lib/exchange';
-	import { restoreAccount, syncState } from '../../lib/evolu';
+	import { resetAllData, restoreAccount, syncState } from '../../lib/evolu';
 	import { WEEKDAY_NAMES, WEEKDAY_ORDER, formatNumber, formatPeriod, formatRange } from '../../lib/format';
+	import { getGroups } from '../../lib/groups.svelte';
 	import { getStore } from '../../lib/store.svelte';
 
 	const store = getStore();
+	const groups = getGroups();
 
 	// ---- Goal & rest days ----
 	let goal = $state(untrack(() => String(store.settings.goal)));
@@ -159,6 +163,31 @@
 		)
 			return;
 		void store.app.remove(id);
+	};
+
+	// ---- Reset ----
+	let confirmReset = $state(false);
+	let resetting = $state(false);
+	let resetError = $state('');
+
+	const reset = async () => {
+		if (
+			!groups.canReachGroups() &&
+			!confirm(
+				"Your groups can't be reached right now, so they won't hear that you left. Members will keep seeing your totals. Erase anyway?"
+			)
+		)
+			return;
+		resetting = true;
+		resetError = '';
+		await groups.retractAll();
+		const result = await resetAllData(store.app);
+		if (result.ok) {
+			await goto(resolve('/'));
+		} else {
+			resetting = false;
+			resetError = result.message;
+		}
 	};
 </script>
 
@@ -317,6 +346,37 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+</section>
+
+<section class="card" aria-label="Reset">
+	<h2>Reset</h2>
+	<p class="muted small-text">
+		Erase everything on this device and start over: pushups, goal, groups and every account listed here.
+	</p>
+	{#if confirmReset}
+		<div class="preview" role="group" aria-label="Confirm reset">
+			<p><strong>This can't be undone.</strong></p>
+			<ul class="small-text">
+				<li>Your pushups, goal and rest days are erased from this device.</li>
+				<li>You leave all your groups. Your daily totals are removed from them, but members may keep copies.</li>
+				<li>
+					Other devices with your recovery phrase keep their data. Reset them too, or the old data stays
+					there.
+				</li>
+				<li>You get a new recovery phrase. The old one still opens any copy left on the sync server.</li>
+			</ul>
+			<p class="small-text">Export a backup above first if you may want your sessions back.</p>
+			{#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
+			<div class="row">
+				<button class="btn danger" onclick={reset} disabled={resetting}>
+					{resetting ? 'Erasing…' : 'Erase everything'}
+				</button>
+				<button class="btn" onclick={() => (confirmReset = false)} disabled={resetting}>Cancel</button>
+			</div>
+		</div>
+	{:else}
+		<button class="btn danger" onclick={() => (confirmReset = true)}>Erase all data…</button>
 	{/if}
 </section>
 

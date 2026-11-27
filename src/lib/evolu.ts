@@ -2,6 +2,7 @@ import {
 	AppName,
 	between,
 	createIdFromString,
+	createOwnerSecret,
 	createQueryBuilder,
 	createEvoluApp,
 	id,
@@ -336,6 +337,14 @@ export const saveGroupMember = (
 	);
 };
 
+export const removeGroupMember = (evolu: AppEvolu, owner: SharedOwner, memberId: OwnerId): void => {
+	evolu.update(
+		'groupMember',
+		{ id: createIdFromString<'GroupMember'>(`member:${memberId}`), isDeleted: sqliteTrue },
+		{ owner }
+	);
+};
+
 const groupDayId = (memberId: OwnerId, date: DateString) =>
 	createIdFromString<'GroupDay'>(`day:${memberId}:${date}`);
 
@@ -382,4 +391,23 @@ export const restoreAccount = async (
 	const name = NonEmptyTrimmedString100.orThrow('Restored account');
 	const added = await app.add(mnemonicToOwnerSecret(mnemonic.value), name);
 	return added.ok ? { ok: true } : { ok: false, message: 'Restoring failed. Try again.' };
+};
+
+/**
+ * Erases everything on this device and starts over with a new account. It adds the
+ * new account first and removes the old ones after, so a failure in between leaves
+ * an account rather than none. Copies on relays stay, but only the old recovery
+ * phrases can reach them.
+ */
+export const resetAllData = async (app: App): Promise<{ ok: true } | { ok: false; message: string }> => {
+	const old = app.appOwners.get().map((owner) => owner.id);
+	const added = await app.add(createOwnerSecret(run.deps), NonEmptyTrimmedString100.orThrow('My pushups'));
+	if (!added.ok) return { ok: false, message: 'Resetting failed. Nothing was erased. Try again.' };
+	for (const ownerId of old) {
+		const removed = await app.remove(ownerId);
+		if (!removed.ok) {
+			return { ok: false, message: 'A new account is open, but erasing an old one failed. Reset again to finish.' };
+		}
+	}
+	return { ok: true };
 };
