@@ -10,6 +10,7 @@ import {
 	mnemonicToOwnerSecret,
 	nullOr,
 	NonEmptyTrimmedString100,
+	OwnerId,
 	regex,
 	String as EvoluString,
 	sqliteFalse,
@@ -17,6 +18,7 @@ import {
 	type AppOwnerEvolu,
 	type EvoluApp,
 	type EvoluError,
+	type SharedOwner,
 	WebSocketUrl,
 	type KyselyNotNull
 } from '@evolu/common';
@@ -28,9 +30,16 @@ import type { DateString } from './domain/dates';
 export const SessionId = /*#__PURE__*/ id('Session');
 export const RestDayId = /*#__PURE__*/ id('RestDay');
 export const SettingsId = /*#__PURE__*/ id('Settings');
+export const ProfileId = /*#__PURE__*/ id('Profile');
+export const GroupId = /*#__PURE__*/ id('Group');
+export const GroupInfoId = /*#__PURE__*/ id('GroupInfo');
+export const GroupMemberId = /*#__PURE__*/ id('GroupMember');
+export const GroupDayId = /*#__PURE__*/ id('GroupDay');
 
 const DateText = /*#__PURE__*/ regex('DateText', /^\d{4}-\d{2}-\d{2}$/u)(EvoluString);
 export const PushupCount = /*#__PURE__*/ between(1, 5000)(Int);
+// A day's total, which can exceed a single session's limit.
+const DayCount = /*#__PURE__*/ between(1, 1_000_000)(Int);
 const YearInt = /*#__PURE__*/ between(2000, 2100)(Int);
 const GoalInt = /*#__PURE__*/ between(1, 1_000_000)(Int);
 const WeekdayMask = /*#__PURE__*/ between(0, 127)(Int);
@@ -53,6 +62,32 @@ const Schema = {
 		goal: GoalInt,
 		// Bit n is set when weekday n (0 = Sunday) is a rest day.
 		restWeekdays: WeekdayMask
+	},
+	// Your account: who you are in groups, and which groups you belong to.
+	profile: {
+		id: ProfileId,
+		name: NonEmptyTrimmedString100
+	},
+	group: {
+		id: GroupId,
+		// The shared owner's secret, URL-safe. Whoever has it can read and write the group.
+		code: NonEmptyTrimmedString100
+	},
+	// The tables below only hold rows of a group's shared owner (see `ownerId`).
+	groupInfo: {
+		id: GroupInfoId,
+		name: NonEmptyTrimmedString100
+	},
+	groupMember: {
+		id: GroupMemberId,
+		memberId: OwnerId,
+		name: NonEmptyTrimmedString100
+	},
+	groupDay: {
+		id: GroupDayId,
+		memberId: OwnerId,
+		date: DateText,
+		count: DayCount
 	}
 };
 
@@ -96,6 +131,59 @@ export const settingsQuery = /*#__PURE__*/ createQuery((db) =>
 );
 export type SettingsRow = typeof settingsQuery.Row;
 
+export const profileQuery = /*#__PURE__*/ createQuery((db) =>
+	db
+		.selectFrom('profile')
+		.select(['id', 'name'])
+		.where('isDeleted', 'is not', sqliteTrue)
+		.where('name', 'is not', null)
+		.$narrowType<{ name: KyselyNotNull }>()
+		.orderBy('updatedAt', 'desc')
+		.orderBy('createdAt', 'desc')
+		.limit(1)
+);
+
+export const groupsQuery = /*#__PURE__*/ createQuery((db) =>
+	db
+		.selectFrom('group')
+		.select(['id', 'code'])
+		.where('isDeleted', 'is not', sqliteTrue)
+		.where('code', 'is not', null)
+		.$narrowType<{ code: KyselyNotNull }>()
+		.orderBy('createdAt')
+);
+export type GroupRow = typeof groupsQuery.Row;
+
+export const groupInfosQuery = /*#__PURE__*/ createQuery((db) =>
+	db
+		.selectFrom('groupInfo')
+		.select(['id', 'ownerId', 'name'])
+		.where('isDeleted', 'is not', sqliteTrue)
+		.where('name', 'is not', null)
+		.$narrowType<{ name: KyselyNotNull }>()
+);
+
+export const groupMembersQuery = /*#__PURE__*/ createQuery((db) =>
+	db
+		.selectFrom('groupMember')
+		.select(['id', 'ownerId', 'memberId', 'name'])
+		.where('isDeleted', 'is not', sqliteTrue)
+		.where('memberId', 'is not', null)
+		.where('name', 'is not', null)
+		.$narrowType<{ memberId: KyselyNotNull; name: KyselyNotNull }>()
+);
+
+export const groupDaysQuery = /*#__PURE__*/ createQuery((db) =>
+	db
+		.selectFrom('groupDay')
+		.select(['id', 'ownerId', 'memberId', 'date', 'count'])
+		.where('isDeleted', 'is not', sqliteTrue)
+		.where('memberId', 'is not', null)
+		.where('date', 'is not', null)
+		.where('count', 'is not', null)
+		.$narrowType<{ memberId: KyselyNotNull; date: KyselyNotNull; count: KyselyNotNull }>()
+);
+
 export const run = /*#__PURE__*/ createRun(evoluSvelteDeps);
 
 export const evoluError = run.deps.evoluError;
@@ -138,6 +226,8 @@ export const evoluErrorToMessage = (error: EvoluError): string => {
 };
 
 const settingsId = createIdFromString<'Settings'>('settings');
+const profileId = createIdFromString<'Profile'>('profile');
+const groupInfoId = createIdFromString<'GroupInfo'>('group-info');
 const restDayId = (date: DateString) => createIdFromString<'RestDay'>(`rest-day:${date}`);
 
 export const maskToWeekdays = (mask: number): number[] =>
@@ -199,6 +289,84 @@ export const setRestDay = (evolu: AppEvolu, date: DateString, isRest: boolean): 
 		date: DateText.orThrow(date),
 		isDeleted: isRest ? sqliteFalse : sqliteTrue
 	});
+};
+
+export const saveProfileName = (evolu: AppEvolu, name: string): void => {
+	evolu.upsert('profile', { id: profileId, name: NonEmptyTrimmedString100.orThrow(name) });
+};
+
+/** One row per group, so joining twice, or on two devices, can't list it twice. */
+export const saveGroup = (evolu: AppEvolu, owner: SharedOwner, code: string): void => {
+	evolu.upsert('group', {
+		id: createIdFromString<'Group'>(`group:${owner.id}`),
+		code: NonEmptyTrimmedString100.orThrow(code),
+		isDeleted: sqliteFalse
+	});
+};
+
+export const removeGroup = (evolu: AppEvolu, owner: SharedOwner): void => {
+	evolu.update('group', {
+		id: createIdFromString<'Group'>(`group:${owner.id}`),
+		isDeleted: sqliteTrue
+	});
+};
+
+export const saveGroupInfo = (evolu: AppEvolu, owner: SharedOwner, name: string): void => {
+	evolu.upsert(
+		'groupInfo',
+		{ id: groupInfoId, name: NonEmptyTrimmedString100.orThrow(name) },
+		{ owner }
+	);
+};
+
+export const saveGroupMember = (
+	evolu: AppEvolu,
+	owner: SharedOwner,
+	memberId: OwnerId,
+	name: string
+): void => {
+	evolu.upsert(
+		'groupMember',
+		{
+			id: createIdFromString<'GroupMember'>(`member:${memberId}`),
+			memberId,
+			name: NonEmptyTrimmedString100.orThrow(name)
+		},
+		{ owner }
+	);
+};
+
+const groupDayId = (memberId: OwnerId, date: DateString) =>
+	createIdFromString<'GroupDay'>(`day:${memberId}:${date}`);
+
+/** One row per member and date, so two devices of one member can't duplicate a day. */
+export const saveGroupDay = (
+	evolu: AppEvolu,
+	owner: SharedOwner,
+	memberId: OwnerId,
+	date: DateString,
+	count: number
+): void => {
+	evolu.upsert(
+		'groupDay',
+		{
+			id: groupDayId(memberId, date),
+			memberId,
+			date: DateText.orThrow(date),
+			count: DayCount.orThrow(count),
+			isDeleted: sqliteFalse
+		},
+		{ owner }
+	);
+};
+
+export const removeGroupDay = (
+	evolu: AppEvolu,
+	owner: SharedOwner,
+	memberId: OwnerId,
+	date: DateString
+): void => {
+	evolu.update('groupDay', { id: groupDayId(memberId, date), isDeleted: sqliteTrue }, { owner });
 };
 
 /**

@@ -6,6 +6,7 @@
 	const tabs = [
 		{ href: '/', label: 'Today', icon: 'today' },
 		{ href: '/progress', label: 'Progress', icon: 'progress' },
+		{ href: '/groups', label: 'Groups', icon: 'groups' },
 		{ href: '/history', label: 'History', icon: 'history' },
 		{ href: '/settings', label: 'Settings', icon: 'settings' }
 	] as const;
@@ -13,7 +14,9 @@
 
 <nav aria-label="Main">
 	{#each tabs as tab (tab.href)}
-		{@const active = page.url.pathname === tab.href}
+		{@const active =
+			page.url.pathname === tab.href ||
+			(tab.href !== '/' && page.url.pathname.startsWith(`${tab.href}/`))}
 		<a href={resolve(tab.href)} aria-current={active ? 'page' : undefined} class={{ active }}>
 			<Icon name={tab.icon} />
 			<span>{tab.label}</span>
@@ -27,7 +30,7 @@
 		inset: auto 0 0 0;
 		z-index: 10;
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(5, 1fr);
 		padding-bottom: env(safe-area-inset-bottom);
 		background: color-mix(in srgb, var(--surface) 88%, transparent);
 		backdrop-filter: blur(14px);
