@@ -25,6 +25,7 @@ import {
 } from '@evolu/common';
 import { evoluSvelteDeps } from '@evolu/svelte';
 import { createRun } from '@evolu/web';
+import { RELAY_URL } from '$app/env/public';
 import { DEFAULT_GOAL } from './domain/stats';
 import type { DateString } from './domain/dates';
 
@@ -191,8 +192,7 @@ export const evoluError = run.deps.evoluError;
 export const syncState = run.deps.syncState;
 
 // Without a relay of your own, Evolu syncs through its free testing relay, which may delete data.
-// Set VITE_RELAY_URL (e.g. wss://relay.example.com) to sync through your own.
-const relayUrl = import.meta.env.VITE_RELAY_URL as string | undefined;
+// Set RELAY_URL (e.g. wss://relay.example.com) to sync through your own.
 
 // oxlint-disable-next-line evolu/require-pure-annotation -- Creates the application singleton.
 export const appPromise = run.orThrow(
@@ -202,8 +202,8 @@ export const appPromise = run.orThrow(
     // pushup counts; the mnemonic is what actually protects synced data.
     auth: { type: 'InstantStart' },
     createFirstAppOwner: true,
-    ...(relayUrl
-      ? { transports: [{ type: 'WebSocket' as const, url: WebSocketUrl.orThrow(relayUrl) }] }
+    ...(RELAY_URL
+      ? { transports: [{ type: 'WebSocket' as const, url: WebSocketUrl.orThrow(RELAY_URL) }] }
       : {}),
     indexes: (create) => [create('sessionDate').on('session').column('date')],
   }),
