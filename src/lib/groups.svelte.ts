@@ -1,5 +1,6 @@
 import { ownerSyncStatusState, queryState } from '@evolu/svelte';
 import type { OwnerId, SharedOwner } from '@evolu/common';
+import { syncStateToOwnerSyncStatus } from '@evolu/common/local-first';
 import { createContext } from 'svelte';
 import type { DateString } from './domain/dates';
 import {
@@ -18,6 +19,7 @@ import {
 	profileQuery,
 	removeGroup,
 	removeGroupDay,
+	removeGroupMember,
 	saveGroup,
 	saveGroupDay,
 	saveGroupInfo,
@@ -32,6 +34,9 @@ import type { PushupStore } from './store.svelte';
 
 /** Quick taps add up to one write per group instead of one per tap. */
 const PUBLISH_DELAY_MS = 3000;
+
+/** How long a reset waits for the groups to hear that you left. */
+const RETRACT_TIMEOUT_MS = 8000;
 
 export interface Group {
 	id: GroupRow['id'];
@@ -81,6 +86,7 @@ export class GroupsStore {
 	private readonly published: Map<OwnerId, Published>;
 
 	private ready = $state(false);
+	private retracted = $state(false);
 
 	constructor(evolu: AppEvolu, pushups: PushupStore) {
 		this.evolu = evolu;
@@ -180,7 +186,7 @@ export class GroupsStore {
 			const published = this.published;
 			const owners = this.owners;
 			// While syncing, the local data may still be arriving, and its absence would read as deletions.
-			if (!this.ready || sync.status.type === 'Syncing' || name === null || owners.length === 0) return;
+			if (!this.ready || this.retracted || sync.status.type === 'Syncing' || name === null || owners.length === 0) return;
 
 			const timer = setTimeout(() => {
 				for (const { owner, ownerId } of owners) {
@@ -228,6 +234,59 @@ export class GroupsStore {
 	};
 
 	leave = (group: Pick<Group, 'owner'>): void => removeGroup(this.evolu, group.owner);
+
+	/** False when a group can't sync right now, so leaving it wouldn't reach the other members. */
+	canReachGroups = (): boolean =>
+		this.owners.every(({ ownerId }) => {
+			const { type } = syncStateToOwnerSyncStatus(syncState.get(), this.evolu.name, ownerId);
+			return type !== 'Disconnected' && type !== 'Error';
+		});
+
+	/**
+	 * Takes your name and pushups out of every group and waits a moment for that to
+	 * sync, so a reset doesn't leave a ghost of you behind. Stops publishing for good.
+	 */
+	retractAll = async (): Promise<void> => {
+		this.retracted = true;
+		const ownerIds: OwnerId[] = [];
+		for (const { owner, ownerId } of this.owners) {
+			for (const date of this.published.get(ownerId)?.days.keys() ?? []) {
+				removeGroupDay(this.evolu, owner, this.memberId, date);
+			}
+			removeGroupMember(this.evolu, owner, this.memberId);
+			this.evolu.requestSync(ownerId);
+			ownerIds.push(ownerId);
+		}
+		await this.waitForSync(ownerIds);
+	};
+
+	/** Resolves once none of the owners is syncing. Gives up after a while, such as when offline. */
+	private waitForSync = (ownerIds: readonly OwnerId[]): Promise<void> => {
+		if (ownerIds.length === 0) return Promise.resolve();
+		return new Promise((resolve) => {
+			let armed = false;
+			const idle = () =>
+				ownerIds.every(
+					(ownerId) =>
+						syncStateToOwnerSyncStatus(syncState.get(), this.evolu.name, ownerId).type !== 'Syncing'
+				);
+			const finish = () => {
+				stop();
+				clearTimeout(timeout);
+				resolve();
+			};
+			const check = () => {
+				if (armed && idle()) finish();
+			};
+			const stop = syncState.subscribe(check);
+			const timeout = setTimeout(finish, RETRACT_TIMEOUT_MS);
+			// Give the sync a moment to start, or an owner that was idle before reads as done.
+			setTimeout(() => {
+				armed = true;
+				check();
+			}, 600);
+		});
+	};
 }
 
 export const [getGroups, setGroups] = createContext<GroupsStore>();

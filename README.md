@@ -18,6 +18,7 @@ devices.
   recovery phrase for linking devices.
 - **Groups**: create a group, invite friends with a link, and compare pushups on a toplist (today, 7 days,
   30 days, this year, all time). See [Groups](#groups).
+- **Reset**: Settings → *Erase all data* wipes every account on the device and starts fresh. See [Reset](#reset).
 - **Streaks** that rest days don't break.
 - **Offline & installable**: add to your home screen; works without a connection.
 
@@ -68,6 +69,15 @@ cp .env.example .env   # then set VITE_RELAY_URL=wss://your-relay.example.com
 Keep your recovery phrase safe: it's the only way to get your data back on a new device. Evolu's data is
 encrypted with it, and the device database uses Evolu's public "instant start" key, so don't treat the data
 on a shared computer as private.
+
+## Reset
+
+*Settings → Erase all data* opens a new, empty account, then deletes every account stored on this device
+(pushups, goal, groups). It first removes your name and daily totals from your groups and waits a few seconds
+for that to sync; offline, it warns you that the groups won't hear about it.
+
+What it can't do: delete the encrypted copy on the sync relay (the old recovery phrase still opens it), erase
+other devices that use the same phrase, or take back what group members already copied.
 
 ## Groups
 
