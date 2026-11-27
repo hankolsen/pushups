@@ -16,6 +16,8 @@ devices.
 - **History**: backfill any date, edit or delete sessions, mark one-off rest days.
 - **Settings**: goal and period (a calendar year by default, or a year starting on any date you pick), weekly rest days (excluded from daily targets), JSON/CSV export and import,
   recovery phrase for linking devices.
+- **Groups**: create a group, invite friends with a link, and compare pushups on a toplist (today, 7 days,
+  30 days, this year, all time). See [Groups](#groups).
 - **Streaks** that rest days don't break.
 - **Offline & installable**: add to your home screen; works without a connection.
 
@@ -61,6 +63,27 @@ cp .env.example .env   # then set VITE_RELAY_URL=wss://your-relay.example.com
 Keep your recovery phrase safe: it's the only way to get your data back on a new device. Evolu's data is
 encrypted with it, and the device database uses Evolu's public "instant start" key, so don't treat the data
 on a shared computer as private.
+
+## Groups
+
+There is no server or account system, so a group is an Evolu *shared owner*: a key that everyone in the group
+holds. The invite link is `/join#<key>`; the key sits in the URL fragment, so it never reaches the host that
+serves the app. Each member publishes **one total per day** into the group, and every device ranks the members
+locally. Publishing is debounced and only changed days are written.
+
+Know the limits before you invite anyone:
+
+- **The invite link is the credential.** Anyone who has it can join, read every member's daily totals, and
+  overwrite them. Share it only with people you trust.
+- **Members can't be removed.** Evolu can't revoke a key. To drop someone, start a new group with the others.
+- **Leaving is local.** The group disappears from your devices, but members keep what you already shared.
+- **Totals are shared per day, for all dates**, not just the window the toplist shows. Individual sessions and
+  goals stay private.
+- **Self-hosted relays must admit the group's owners.** Don't restrict a relay to your own `OwnerId`s with
+  `isOwnerAllowed`, or groups won't sync.
+
+Code: `src/lib/domain/leaderboard.ts` (ranking and what to publish, tested), `src/lib/groups.svelte.ts` (sync and
+publishing), `src/routes/groups` and `src/routes/join`.
 
 ## How the numbers work
 

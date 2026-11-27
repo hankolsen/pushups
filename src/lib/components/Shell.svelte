@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import type { App, AppEvolu } from '../evolu';
+	import { GroupsStore, setGroups } from '../groups.svelte';
 	import { PushupStore, setStore } from '../store.svelte';
 	import SyncStatus from './SyncStatus.svelte';
 	import TabBar from './TabBar.svelte';
@@ -13,10 +14,12 @@
 		untrack(() => props.evolu)
 	);
 	setStore(store);
+	const groups = new GroupsStore(untrack(() => props.evolu), store);
+	setGroups(groups);
 
 	// Evolu doesn't log a failed query, so make it visible.
 	$effect(() => {
-		store.loaded.catch((error: unknown) => {
+		Promise.all([store.loaded, groups.loaded]).catch((error: unknown) => {
 			console.error("The account's data failed to load:", error);
 		});
 	});
@@ -25,7 +28,7 @@
 <SyncStatus evolu={store.evolu} />
 
 <div class="page">
-	{#await store.loaded}
+	{#await Promise.all([store.loaded, groups.loaded])}
 		<p class="status">Loading…</p>
 	{:then}
 		{@render props.children()}
