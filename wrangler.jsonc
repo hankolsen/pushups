@@ -1,11 +1,11 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "pushups",
-	"compatibility_date": "2026-11-27",
-	"preview_urls": true,
-	"assets": {
-		"directory": "./build",
-		"not_found_handling": "single-page-application"
-	},
-	"previews": {}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pushups",
+  "compatibility_date": "2026-11-27",
+  "preview_urls": true,
+  "assets": {
+    "directory": "./build",
+    "not_found_handling": "single-page-application",
+  },
+  "previews": {},
 }
