@@ -58,16 +58,16 @@
       <input type="date" {min} {max} bind:value={date} required />
     </label>
     <div class="actions">
-      <button class="btn primary small" type="submit" disabled={!valid}>Save</button>
-      <button class="btn small" type="button" onclick={() => (editing = false)}>Cancel</button>
-      <button class="btn small danger" type="button" onclick={remove}>Delete</button>
+      <button class="btn primary" type="submit" disabled={!valid}>Save</button>
+      <button class="btn" type="button" onclick={() => (editing = false)}>Cancel</button>
+      <button class="btn danger" type="button" onclick={remove}>Delete</button>
     </div>
   </form>
 {:else}
   <div class="row">
     <span class="count num">{formatNumber(session.count)}</span>
     <span class="meta muted small-text">{showDate ? `${session.date} · ` : ''}{time}</span>
-    <button class="btn small" onclick={startEdit} aria-label="Edit {session.count} pushups">
+    <button class="btn" onclick={startEdit} aria-label="Edit {session.count} pushups">
       Edit
     </button>
   </div>
@@ -77,13 +77,13 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    min-height: 44px;
+    gap: var(--s3);
+    min-height: 56px;
   }
 
   .count {
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: 28px;
+    font-weight: 800;
     min-width: 3.5ch;
   }
 

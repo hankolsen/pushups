@@ -3,6 +3,7 @@
   import { formatDayLabel, formatNumber, formatPeriod } from '#lib/format.js';
   import type { SessionRow } from '#lib/evolu.js';
   import { getStore } from '#lib/store.svelte.js';
+  import Icon from '#lib/components/Icon.svelte';
   import SessionList from '#lib/components/SessionList.svelte';
 
   const store = getStore();
@@ -61,8 +62,8 @@
 
 <h1>History</h1>
 
-<section class="card" aria-label="Add a session">
-  <h2>Add a session</h2>
+<section class="card" aria-label="Backfill a day">
+  <h2>Backfill a day</h2>
   <form onsubmit={add}>
     <label class="field">
       Date
@@ -95,28 +96,40 @@
         disabled={!dateValid}
         onclick={() => store.setRest(formDate, !formDateIsRest)}
       >
-        {formDateIsRest ? 'Unmark rest day' : 'Mark as rest day'}
+        <Icon name="moon" size={20} />
+        {formDateIsRest ? 'Unmark rest day' : 'Rest day'}
       </button>
     </div>
   </form>
 </section>
 
 {#each groups as group (group.date)}
-  <section class="card" aria-label={formatDayLabel(group.date, store.today)}>
-    <div class="group-head">
-      <h2>{formatDayLabel(group.date, store.today)}</h2>
-      <div class="group-meta">
-        {#if group.rest}<span class="chip">Rest day</span>{/if}
-        {#if group.total > 0}<strong class="num">{formatNumber(group.total)}</strong>{/if}
+  {#if group.rest && group.sessions.length === 0}
+    <section class="rest-row" aria-label="{formatDayLabel(group.date, store.today)}, rest day">
+      <Icon name="moon" size={24} />
+      <div class="rest-text">
+        <strong>{formatDayLabel(group.date, store.today)} · Rest day</strong>
+        <span class="muted small-text">Doesn't break your streak</span>
       </div>
-    </div>
-    <SessionList sessions={group.sessions} empty="Rest day, nothing logged." />
-    {#if group.rest}
-      <button class="btn small" onclick={() => store.setRest(group.date, false)}>
-        Unmark rest day
-      </button>
-    {/if}
-  </section>
+      <button class="btn" onclick={() => store.setRest(group.date, false)}>Undo</button>
+    </section>
+  {:else}
+    <section class="card" aria-label={formatDayLabel(group.date, store.today)}>
+      <div class="group-head">
+        <h2>{formatDayLabel(group.date, store.today)}</h2>
+        <div class="group-meta">
+          {#if group.rest}<span class="chip"><Icon name="moon" size={14} /> Rest day</span>{/if}
+          {#if group.total > 0}<strong class="total num">{formatNumber(group.total)}</strong>{/if}
+        </div>
+      </div>
+      <SessionList sessions={group.sessions} />
+      {#if group.rest}
+        <button class="btn" onclick={() => store.setRest(group.date, false)}>
+          Unmark rest day
+        </button>
+      {/if}
+    </section>
+  {/if}
 {:else}
   <p class="muted empty">No sessions in {formatPeriod(store.period)} yet.</p>
 {/each}
@@ -125,18 +138,14 @@
   form {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
+    gap: var(--s3);
   }
 
   .actions {
     grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .actions .primary {
-    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s3);
   }
 
   .group-head {
@@ -148,20 +157,42 @@
   .group-meta {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--s3);
+  }
+
+  .total {
+    font-size: 20px;
   }
 
   .chip {
-    padding: 0.15rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: 2px var(--s3);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-pill);
+    font-size: var(--t-small);
     font-weight: 700;
-    background: var(--surface-2);
-    color: var(--muted);
+    color: var(--mut);
+  }
+
+  .rest-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s4);
+    border: 2px dashed var(--line);
+    border-radius: var(--r-card);
+  }
+
+  .rest-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 
   .empty {
     text-align: center;
-    padding: 2rem 0;
+    padding: var(--s8) 0;
   }
 </style>

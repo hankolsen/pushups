@@ -12,6 +12,7 @@
     | 'flag'
     | 'x'
     | 'lock'
+    | 'moon'
     | 'chevron-right';
 
   let { name, size = 24 }: { name: Name; size?: number } = $props();
@@ -33,6 +34,7 @@
     x: 'M6 6l12 12M18 6L6 18',
     lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3',
     'chevron-right': 'm9 6 6 6-6 6',
+    moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z',
   };
 </script>
 
