@@ -1,49 +1,105 @@
 :root {
   color-scheme: light dark;
 
-  --bg: #f4f5f8;
-  --surface: #ffffff;
-  --surface-2: #eceef3;
-  --border: #dfe2ea;
-  --text: #14161c;
-  --muted: #667085;
-  --accent: #f0561d;
-  --accent-contrast: #ffffff;
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-  --good: #138a5a;
-  --warn: #b97100;
-  --bad: #d12f43;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --tabbar-height: 64px;
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 16px rgb(16 24 40 / 0.05);
+  /* Redesign tokens (docs/redesign/tokens.css). Colour, light. */
+  --bg: #f3f4f8;
+  --card: #ffffff;
+  --ink: #12151c;
+  --mut: #586175;
+  --line: #dde1ea;
+  --acc: #e2501a;
+  --acc-on: #ffffff;
+  --acc-text: #b93b0b;
+  --soft: #fdebe3;
+  --good: #12754a;
+  --warn: #8a5a00;
+  --bad: #b42318;
+  --blue: #2f5da8;
+  --scrim: rgba(10, 12, 18, 0.55);
+  /* type (ui-rounded, no web fonts) */
+  --font: ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --t-hero: 68px;
+  --t-title: 30px;
+  --t-h2: 24px;
+  --t-num: 24px;
+  --t-body: 16px;
+  --t-small: 14px;
+  --t-label: 12px;
+  --label-track: 0.08em;
+  /* space (4px base) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  /* radii */
+  --r-card: 20px;
+  --r-btn: 14px;
+  --r-quick: 18px;
+  --r-sheet: 28px;
+  --r-pill: 99px;
+  /* shadows */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-dock: 0 -6px 20px rgba(0, 0, 0, 0.08);
+  /* sizing */
+  --tap: 44px;
+  --tabbar: 76px;
+  --quick-h: 72px;
+  --content-w: 480px;
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 80ms;
+  --dur: 240ms;
+  --dur-ring: 600ms;
+  /* focus */
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink);
 
-  font-family:
-    ui-rounded,
-    'SF Pro Rounded',
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  font-size: 16px;
+  /* Old names, kept so screens not yet redesigned still render. Delete as each one moves to the new tokens. */
+  --surface: var(--card);
+  --surface-2: var(--bg);
+  --border: var(--line);
+  --text: var(--ink);
+  --muted: var(--mut);
+  --accent: var(--acc);
+  --accent-contrast: var(--acc-on);
+  --accent-soft: var(--soft);
+  --radius: var(--r-card);
+  --radius-sm: var(--r-btn);
+  --tabbar-height: var(--tabbar);
+  --shadow: var(--shadow-card);
+
+  font-family: var(--font);
+  font-size: var(--t-body);
   line-height: 1.4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0e1015;
-    --surface: #171a21;
-    --surface-2: #20242d;
-    --border: #2a2f3a;
-    --text: #eef0f5;
-    --muted: #98a1b3;
-    --accent: #ff6a33;
-    --accent-contrast: #14161c;
-    --good: #3ddc97;
-    --warn: #ffb454;
-    --bad: #ff6b7a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.25);
+    --card: #171a22;
+    --ink: #f2f4f8;
+    --mut: #a3acbf;
+    --line: #2a2f3b;
+    --acc: #ff6a33;
+    --acc-on: #1a0b04;
+    --acc-text: #ff8f66;
+    --soft: #3a2118;
+    --good: #4ade9a;
+    --warn: #ffc24d;
+    --bad: #ff8a98;
+    --blue: #8fb4ff;
+    --shadow-card: none;
+    --shadow-dock: 0 -6px 20px rgba(0, 0, 0, 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-ring: 0ms;
   }
 }
 
@@ -73,15 +129,15 @@ p {
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--t-title);
   letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 0.8rem;
+  font-size: var(--t-label);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--label-track);
   color: var(--muted);
 }
 
@@ -102,8 +158,8 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .num {

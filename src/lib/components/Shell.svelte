@@ -47,18 +47,20 @@
 
 <style>
   .page {
-    max-width: 40rem;
+    min-height: 100dvh;
+    max-width: var(--content-w);
     margin: 0 auto;
-    padding: calc(1rem + env(safe-area-inset-top)) 1rem
-      calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 1.5rem);
+    padding: calc(var(--s4) + env(safe-area-inset-top)) max(var(--s4), env(safe-area-inset-right))
+      calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s6))
+      max(var(--s4), env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--s4);
   }
 
   .status {
-    padding: 3rem 0;
+    padding: var(--s8) 0;
     text-align: center;
-    color: var(--muted);
+    color: var(--mut);
   }
 </style>
