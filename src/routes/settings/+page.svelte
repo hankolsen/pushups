@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { goto, replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { evoluAppState, ownerSyncStatusState } from '@evolu/svelte';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { periodOf, toDateString, type DateString } from '#lib/domain/dates.js';
   import { newSessions, parseImport, toCsv, toJson, type ParsedImport } from '#lib/exchange.js';
   import { resetAllData, restoreAccount, syncState } from '#lib/evolu.js';
@@ -15,6 +16,7 @@
   } from '#lib/format.js';
   import { getGroups } from '#lib/groups.svelte.js';
   import { pwa } from '#lib/pwa.svelte.js';
+  import { celebration } from '#lib/celebration.svelte.js';
   import { onboarding } from '#lib/onboarding.svelte.js';
   import { getStore } from '#lib/store.svelte.js';
   import GoalEditor from '#lib/components/GoalEditor.svelte';
@@ -26,7 +28,13 @@
   const groups = getGroups();
 
   // ---- Goal & rest days ----
-  let sheet = $state<'goal' | 'period' | null>(null);
+  // "Set a new goal" on the goal-reached screen links here with ?edit=goal.
+  let sheet = $state<'goal' | 'period' | null>(
+    untrack(() => (page.url.searchParams.get('edit') === 'goal' ? 'goal' : null)),
+  );
+  onMount(() => {
+    if (page.url.searchParams.has('edit')) void replaceState(resolve('/settings'), {});
+  });
   let restWeekdays = $state<number[]>(untrack(() => [...store.settings.restWeekdays]));
 
   const allRest = $derived(restWeekdays.length === 7);
@@ -209,6 +217,7 @@
     const result = await resetAllData(store.app);
     if (result.ok) {
       onboarding.reset();
+      celebration.reset();
       await goto(resolve('/'));
     } else {
       resetting = false;

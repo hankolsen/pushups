@@ -35,6 +35,9 @@
   };
 
   const backdropClose = (event: MouseEvent & { currentTarget: HTMLDialogElement }) => {
+    // Pressing Enter or Space on a button sends it a click at (0, 0); only a click on the
+    // dialog itself, outside its box, is the dimmed backdrop.
+    if (event.target !== event.currentTarget) return;
     const box = event.currentTarget.getBoundingClientRect();
     const outside =
       event.clientX < box.left ||

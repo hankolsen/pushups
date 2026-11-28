@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { celebration } from '#lib/celebration.svelte.js';
   import { formatDate, formatDecimal, formatNumber, formatSigned } from '#lib/format.js';
   import { getStore } from '#lib/store.svelte.js';
   import BarChart from '#lib/components/BarChart.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import Heatmap from '#lib/components/Heatmap.svelte';
   import LineChart from '#lib/components/LineChart.svelte';
   import PrognosisText from '#lib/components/PrognosisText.svelte';
@@ -67,6 +69,12 @@
 </header>
 
 <YearBanner />
+
+{#if stats.status === 'complete'}
+  <button class="btn" type="button" onclick={() => celebration.show()}>
+    <Icon name="flag" size={20} /> View your goal celebration
+  </button>
+{/if}
 
 <section class="card" aria-label="Forecast">
   <h2>Forecast</h2>
