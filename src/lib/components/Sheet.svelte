@@ -34,6 +34,26 @@
     else if (!open && dialog.open) dialog.close();
   };
 
+  // iOS leaves the layout viewport behind the keyboard and pans the page to show the field.
+  // Lifting the sheet by what the keyboard covers keeps the field in view, so nothing pans.
+  const liftAboveKeyboard: Attachment<HTMLDialogElement> = (dialog) => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      // A pinch zoom also shrinks the visual viewport, and that is not a keyboard.
+      const covered =
+        viewport.scale === 1 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
+      dialog.style.setProperty('--lift', `${Math.max(0, Math.round(covered))}px`);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  };
+
   const backdropClose = (event: MouseEvent & { currentTarget: HTMLDialogElement }) => {
     // Pressing Enter or Space on a button sends it a click at (0, 0); only a click on the
     // dialog itself, outside its box, is the dimmed backdrop.
@@ -70,6 +90,7 @@
   aria-labelledby={titleId}
   style:transform={dragY > 0 ? `translateY(${dragY}px)` : undefined}
   {@attach sync}
+  {@attach liftAboveKeyboard}
   {onclose}
   onclick={backdropClose}
   oncancel={(event) => locked && event.preventDefault()}
@@ -102,8 +123,9 @@
   .sheet {
     width: 100%;
     max-width: var(--content-w);
-    max-height: 90dvh;
-    margin: auto auto 0;
+    max-height: calc(90dvh - var(--lift, 0px));
+    margin: auto auto var(--lift, 0px);
+    overscroll-behavior: contain;
     padding: 0 var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
     border: 0;
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
