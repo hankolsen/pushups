@@ -10,6 +10,17 @@ export const formatDecimal = (value: number): string => oneDecimal.format(value)
 export const formatSigned = (value: number): string =>
   value > 0 ? `+${formatNumber(value)}` : formatNumber(value);
 
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
+const ordinalSuffix: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+};
+
+/** "1st", "2nd", "13th". The app's copy is English, so the suffixes are too. */
+export const formatOrdinal = (value: number): string =>
+  `${value}${ordinalSuffix[ordinalRules.select(value)] ?? 'th'}`;
+
 const toLocalDate = (date: DateString) => new Date(`${date}T12:00:00`);
 
 export const formatDate = (

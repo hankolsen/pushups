@@ -10,7 +10,9 @@
     | 'arrow-up'
     | 'arrow-down'
     | 'flag'
-    | 'x';
+    | 'x'
+    | 'lock'
+    | 'chevron-right';
 
   let { name, size = 24 }: { name: Name; size?: number } = $props();
 
@@ -29,6 +31,8 @@
     'arrow-down': 'M12 5v10M7 11l5 5 5-5',
     flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
     x: 'M6 6l12 12M18 6L6 18',
+    lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3',
+    'chevron-right': 'm9 6 6 6-6 6',
   };
 </script>
 
