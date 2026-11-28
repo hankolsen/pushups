@@ -3,7 +3,7 @@
   import { resolve } from '$app/paths';
   import { evoluAppState, ownerSyncStatusState } from '@evolu/svelte';
   import { untrack } from 'svelte';
-  import { isDateString, periodOf, toDateString, yearOf } from '#lib/domain/dates.js';
+  import { periodOf, toDateString, type DateString } from '#lib/domain/dates.js';
   import { newSessions, parseImport, toCsv, toJson, type ParsedImport } from '#lib/exchange.js';
   import { resetAllData, restoreAccount, syncState } from '#lib/evolu.js';
   import {
@@ -16,42 +16,21 @@
   import { getGroups } from '#lib/groups.svelte.js';
   import { pwa } from '#lib/pwa.svelte.js';
   import { getStore } from '#lib/store.svelte.js';
+  import GoalEditor from '#lib/components/GoalEditor.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import PeriodEditor from '#lib/components/PeriodEditor.svelte';
+  import Sheet from '#lib/components/Sheet.svelte';
 
   const store = getStore();
   const groups = getGroups();
 
   // ---- Goal & rest days ----
-  let goal = $state(untrack(() => String(store.settings.goal)));
-  let year = $state(untrack(() => String(store.settings.year)));
-  let mode = $state<'year' | 'custom'>(
-    untrack(() => (store.settings.startDate ? 'custom' : 'year')),
-  );
-  let startDate = $state(untrack(() => store.settings.startDate ?? store.period.start));
+  let sheet = $state<'goal' | 'period' | null>(null);
   let restWeekdays = $state<number[]>(untrack(() => [...store.settings.restWeekdays]));
 
-  const inRange = (value: number) => Number.isInteger(value) && value >= 2000 && value <= 2100;
-
-  const goalNumber = $derived(Number(goal));
-  const goalValid = $derived(
-    Number.isInteger(goalNumber) && goalNumber >= 1 && goalNumber <= 1_000_000,
-  );
-  const custom = $derived(mode === 'custom');
-  const periodValid = $derived(
-    custom ? isDateString(startDate) && inRange(yearOf(startDate)) : inRange(Number(year)),
-  );
-  const formSettings = $derived({
-    goal: goalNumber,
-    year: custom && isDateString(startDate) ? yearOf(startDate) : Number(year),
-    startDate: custom ? startDate : null,
-    restWeekdays,
-  });
-  const periodHint = $derived(periodValid ? formatRange(periodOf(formSettings)) : '');
   const allRest = $derived(restWeekdays.length === 7);
-  const dirty = $derived(
-    goalNumber !== store.settings.goal ||
-      formSettings.startDate !== store.settings.startDate ||
-      (!custom && formSettings.year !== store.settings.year) ||
-      [...restWeekdays].sort().join() !== [...store.settings.restWeekdays].sort().join(),
+  const restDirty = $derived(
+    [...restWeekdays].sort().join() !== [...store.settings.restWeekdays].sort().join(),
   );
 
   const toggleWeekday = (day: number) => {
@@ -60,10 +39,20 @@
       : [...restWeekdays, day];
   };
 
-  const saveSettings = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (!goalValid || !periodValid || allRest) return;
-    store.saveSettings({ ...formSettings, restWeekdays: [...restWeekdays] });
+  // The goal and the period save from their own sheets, so each starts from what is saved.
+  const saveRestDays = () => {
+    if (allRest) return;
+    store.saveSettings({ ...store.settings, restWeekdays: [...restWeekdays] });
+  };
+
+  const saveGoal = (goal: number) => {
+    store.saveSettings({ ...store.settings, goal });
+    sheet = null;
+  };
+
+  const savePeriod = (period: { year: number; startDate: DateString | null }) => {
+    store.saveSettings({ ...store.settings, ...period });
+    sheet = null;
   };
 
   // ---- Backup ----
@@ -148,6 +137,13 @@
 
   let showPhrase = $state(false);
   let copied = $state(false);
+
+  // The phrase hides again on its own. Leaving the page resets it too.
+  $effect(() => {
+    if (!showPhrase) return;
+    const timer = setTimeout(() => (showPhrase = false), 30_000);
+    return () => clearTimeout(timer);
+  });
   const phrase = $derived(store.evolu.appOwner.mnemonic);
 
   const copyPhrase = async () => {
@@ -189,6 +185,14 @@
   let confirmReset = $state(false);
   let resetting = $state(false);
   let resetError = $state('');
+  let eraseText = $state('');
+  const canErase = $derived(eraseText.trim() === 'ERASE');
+
+  const openSheet = () => {
+    eraseText = '';
+    resetError = '';
+    confirmReset = true;
+  };
 
   const reset = async () => {
     if (
@@ -213,242 +217,315 @@
 
 <h1>Settings</h1>
 
-<form class="card" onsubmit={saveSettings} aria-label="Goal">
-  <h2>Goal</h2>
-  <label class="field">
-    Pushups in the period
-    <input type="number" inputmode="numeric" min="1" max="1000000" bind:value={goal} />
-  </label>
+<section class="group" aria-labelledby="goal-heading">
+  <h2 id="goal-heading">Goal</h2>
+  <div class="card list">
+    <button
+      type="button"
+      class={['row-link', { active: sheet === 'goal' }]}
+      aria-haspopup="dialog"
+      onclick={() => (sheet = 'goal')}
+    >
+      <span>Pushups in the period</span>
+      <span class="value num">
+        {formatNumber(store.settings.goal)}
+        <Icon name="chevron-right" size={20} />
+      </span>
+    </button>
+    <button
+      type="button"
+      class={['row-link', { active: sheet === 'period' }]}
+      aria-haspopup="dialog"
+      onclick={() => (sheet = 'period')}
+    >
+      <span>Period</span>
+      <span class="value">{formatRange(store.period)} <Icon name="chevron-right" size={20} /></span>
+    </button>
 
-  <fieldset>
-    <legend class="muted small-text">Period</legend>
-    <div class="chips modes">
-      <button
-        type="button"
-        class={['chip', { on: !custom }]}
-        aria-pressed={!custom}
-        onclick={() => (mode = 'year')}
-      >
-        Calendar year
-      </button>
-      <button
-        type="button"
-        class={['chip', { on: custom }]}
-        aria-pressed={custom}
-        onclick={() => (mode = 'custom')}
-      >
-        Custom start date
-      </button>
-    </div>
-    {#if custom}
-      <label class="field">
-        Start date
-        <input type="date" min="2000-01-01" max="2100-12-31" bind:value={startDate} />
-      </label>
-    {:else}
-      <label class="field">
-        Year
-        <input type="number" inputmode="numeric" min="2000" max="2100" bind:value={year} />
-      </label>
-    {/if}
-    {#if periodHint}
-      <p class="muted small-text">Runs {periodHint}.</p>
-    {:else}
-      <p class="error" role="alert">
-        Pick a valid {custom ? 'start date' : 'year'} between 2000 and 2100.
-      </p>
-    {/if}
-  </fieldset>
-
-  <fieldset>
-    <legend class="muted small-text">Weekly rest days</legend>
-    <div class="chips">
-      {#each WEEKDAY_ORDER as day (day)}
-        {@const name = WEEKDAY_NAMES[day]}
-        <button
-          type="button"
-          class={['chip', { on: restWeekdays.includes(day) }]}
-          aria-pressed={restWeekdays.includes(day)}
-          onclick={() => toggleWeekday(day)}
-        >
-          {name}
-        </button>
-      {/each}
-    </div>
-    <p class="muted small-text">
-      Rest days don't get a daily target, so your remaining days carry a bit more. Pushups you do on
-      them still count.
-    </p>
-    {#if allRest}<p class="error" role="alert">Keep at least one active day.</p>{/if}
-  </fieldset>
-
-  <button
-    class="btn primary"
-    type="submit"
-    disabled={!dirty || !goalValid || !periodValid || allRest}
-  >
-    Save changes
-  </button>
-</form>
-
-<section class="card" aria-label="Backup">
-  <h2>Backup</h2>
-  <p class="muted small-text">Export your sessions, or import a file exported from here.</p>
-  <div class="row">
-    <button class="btn" onclick={exportJson}>Export JSON</button>
-    <button class="btn" onclick={exportCsv}>Export CSV</button>
-  </div>
-  <label class="btn file">
-    Import JSON or CSV…
-    <input type="file" accept=".json,.csv,application/json,text/csv" onchange={chooseFile} />
-  </label>
-
-  {#if importMessage}<p class="good" role="status">{importMessage}</p>{/if}
-
-  {#if preview}
-    <div class="preview" role="group" aria-label="Import preview">
-      <p><strong>{preview.filename}</strong></p>
-      <p>
-        {formatNumber(preview.sessions.length)} sessions found,
-        {formatNumber(preview.fresh.length)} new
-        {#if preview.restDays.length > 0}, {preview.restDays.length} rest days{/if}.
-      </p>
-      {#if preview.problems.length > 0}
-        <details>
-          <summary class="error">{preview.problems.length} problems</summary>
-          <ul>
-            {#each preview.problems.slice(0, 20) as problem (problem)}
-              <li class="small-text">{problem}</li>
-            {/each}
-          </ul>
-        </details>
-      {/if}
-      {#if preview.settings}
-        <label class="check">
-          <input type="checkbox" bind:checked={applySettings} />
-          Also use the file's goal ({formatNumber(preview.settings.goal)}) and period ({formatPeriod(
-            periodOf(preview.settings),
-          )})
-        </label>
-      {/if}
-      <div class="row">
-        <button
-          class="btn primary"
-          onclick={runImport}
-          disabled={preview.fresh.length === 0 && preview.restDays.length === 0 && !applySettings}
-        >
-          Import
-        </button>
-        <button class="btn" onclick={() => (preview = null)}>Cancel</button>
+    <fieldset>
+      <legend>Weekly rest days</legend>
+      <div class="chips">
+        {#each WEEKDAY_ORDER as day (day)}
+          {@const name = WEEKDAY_NAMES[day]}
+          <button
+            type="button"
+            class={['chip', { on: restWeekdays.includes(day) }]}
+            aria-pressed={restWeekdays.includes(day)}
+            onclick={() => toggleWeekday(day)}
+          >
+            {name}
+          </button>
+        {/each}
       </div>
-    </div>
-  {/if}
+      <p class="muted small-text">
+        Rest days don't get a daily target, so your remaining days carry a bit more. Pushups you do
+        on them still count.
+      </p>
+      {#if allRest}<p class="error" role="alert">Keep at least one active day.</p>{/if}
+      {#if restDirty}
+        <button class="btn primary" type="button" onclick={saveRestDays} disabled={allRest}>
+          Save rest days
+        </button>
+      {/if}
+    </fieldset>
+  </div>
 </section>
 
-<section class="card" aria-label="Sync and account">
-  <h2>Sync</h2>
-  <p class="small-text"><strong>{syncLabel}</strong></p>
-  <p class="muted small-text">
-    Your pushups live on this device and sync, end-to-end encrypted, to other devices that use the
-    same recovery phrase. There is no password to remember, so keep the phrase safe.
-  </p>
+<Sheet open={sheet === 'goal'} title="Pushups in the period" onclose={() => (sheet = null)}>
+  <GoalEditor value={store.settings.goal} onsave={saveGoal} onclose={() => (sheet = null)} />
+</Sheet>
 
-  <button class="btn" onclick={() => (showPhrase = !showPhrase)}>
-    {showPhrase ? 'Hide' : 'Show'} recovery phrase
-  </button>
-  {#if showPhrase && phrase}
-    <p class="phrase" data-testid="phrase">{phrase}</p>
-    <button class="btn small" onclick={copyPhrase}>{copied ? 'Copied' : 'Copy'}</button>
-  {/if}
+<Sheet open={sheet === 'period'} title="Period" onclose={() => (sheet = null)}>
+  <PeriodEditor
+    value={{ year: store.settings.year, startDate: store.settings.startDate }}
+    onsave={savePeriod}
+    onclose={() => (sheet = null)}
+  />
+</Sheet>
 
-  <label class="field">
-    Restore on this device from a recovery phrase
-    <textarea bind:value={restoreText} rows="2" placeholder="word1 word2 word3 …"></textarea>
-  </label>
-  {#if restoreMessage}<p class="error" role="alert">{restoreMessage}</p>{/if}
-  <button class="btn" onclick={restore} disabled={!restoreText.trim() || restoring}>
-    {restoring ? 'Restoring…' : 'Restore'}
-  </button>
+<section class="group" aria-labelledby="data-heading">
+  <h2 id="data-heading">Your data</h2>
+  <div class="card">
+    <p class="muted small-text">Export your sessions, or import a file exported from here.</p>
+    <div class="row">
+      <button class="btn" onclick={exportJson}>Export JSON</button>
+      <button class="btn" onclick={exportCsv}>Export CSV</button>
+    </div>
+    <label class="btn file">
+      Import JSON or CSV…
+      <input type="file" accept=".json,.csv,application/json,text/csv" onchange={chooseFile} />
+    </label>
 
-  {#if appState.appOwners.length > 1}
-    <h2>Accounts on this device</h2>
-    <ul class="accounts">
-      {#each appState.appOwners as owner (owner.id)}
-        {@const isOpen = owner.id === store.evolu.appOwner.id}
-        <li>
-          <span>{owner.name ?? 'Unnamed account'}{isOpen ? ' (open)' : ''}</span>
-          {#if !isOpen}
-            <button class="btn small" onclick={() => store.app.open(owner.id)}>Open</button>
-          {/if}
-          <button class="btn small danger" onclick={() => removeAccount(owner.id, owner.name)}>
-            Remove
+    {#if importMessage}<p class="good" role="status">{importMessage}</p>{/if}
+
+    {#if preview}
+      <div class="preview" role="group" aria-label="Import preview">
+        <p><strong>{preview.filename}</strong></p>
+        <p>
+          {formatNumber(preview.sessions.length)} sessions found,
+          {formatNumber(preview.fresh.length)} new
+          {#if preview.restDays.length > 0}, {preview.restDays.length} rest days{/if}.
+        </p>
+        {#if preview.problems.length > 0}
+          <details>
+            <summary class="error">{preview.problems.length} problems</summary>
+            <ul>
+              {#each preview.problems.slice(0, 20) as problem (problem)}
+                <li class="small-text">{problem}</li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
+        {#if preview.settings}
+          <label class="check">
+            <input type="checkbox" bind:checked={applySettings} />
+            Also use the file's goal ({formatNumber(preview.settings.goal)}) and period ({formatPeriod(
+              periodOf(preview.settings),
+            )})
+          </label>
+        {/if}
+        <div class="row">
+          <button
+            class="btn primary"
+            onclick={runImport}
+            disabled={preview.fresh.length === 0 && preview.restDays.length === 0 && !applySettings}
+          >
+            Import
           </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+          <button class="btn" onclick={() => (preview = null)}>Cancel</button>
+        </div>
+      </div>
+    {/if}
+  </div>
+  <p class="muted small-text note">
+    <strong>{syncLabel}</strong>. Data lives on this device and syncs end-to-end encrypted. Nothing
+    is tracked.
+  </p>
+</section>
+
+<section class="group" aria-labelledby="phrase-heading">
+  <h2 id="phrase-heading">Recovery phrase</h2>
+  <div class="card">
+    <h3 class="notice">
+      <Icon name="lock" size={20} /> Anyone with this phrase can read your data
+    </h3>
+    <p class="muted">There is no password reset. Write it down; don't screenshot it.</p>
+    <p class="muted small-text">
+      Your pushups live on this device and sync, end-to-end encrypted, to other devices that use the
+      same recovery phrase. There is no password to remember, so keep the phrase safe.
+    </p>
+
+    {#if showPhrase && phrase}
+      <p class="phrase" data-testid="phrase">{phrase}</p>
+    {:else}
+      <p class="phrase masked">
+        <span aria-hidden="true">•••• •••• •••• •••• ••••</span>
+        <span class="sr-only">Recovery phrase hidden</span>
+      </p>
+    {/if}
+    <div class="row">
+      <button class="btn" onclick={() => (showPhrase = !showPhrase)}>
+        {showPhrase ? 'Hide phrase' : 'Show phrase'}
+      </button>
+      <button class="btn primary" onclick={copyPhrase} disabled={!phrase}>
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+    <p class="muted small-text">
+      The phrase hides again after 30 seconds or when you leave this page. Copying puts it on your
+      clipboard, so paste it somewhere safe and clear the clipboard afterwards.
+    </p>
+  </div>
+
+  <div class="card">
+    <label class="field">
+      Restore on this device from a recovery phrase
+      <textarea bind:value={restoreText} rows="2" placeholder="word1 word2 word3 …"></textarea>
+    </label>
+    {#if restoreMessage}<p class="error" role="alert">{restoreMessage}</p>{/if}
+    <button class="btn" onclick={restore} disabled={!restoreText.trim() || restoring}>
+      {restoring ? 'Restoring…' : 'Restore'}
+    </button>
+
+    {#if appState.appOwners.length > 1}
+      <h2>Accounts on this device</h2>
+      <ul class="accounts">
+        {#each appState.appOwners as owner (owner.id)}
+          {@const isOpen = owner.id === store.evolu.appOwner.id}
+          <li>
+            <span>{owner.name ?? 'Unnamed account'}{isOpen ? ' (open)' : ''}</span>
+            {#if !isOpen}
+              <button class="btn" onclick={() => store.app.open(owner.id)}>Open</button>
+            {/if}
+            <button class="btn danger" onclick={() => removeAccount(owner.id, owner.name)}>
+              Remove
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
 </section>
 
 {#if pwa.canInstall}
-  <section class="card" aria-label="Install">
-    <h2>Install</h2>
-    {#if pwa.canPrompt}
-      <p class="muted small-text">
-        Add Pushups to your home screen or desktop. It opens in its own window and works offline.
-      </p>
-      <button class="btn primary" onclick={() => pwa.install()}>Install app</button>
-    {:else}
-      <p class="muted small-text">
-        To install Pushups, tap the Share button in your browser, then choose Add to Home Screen. It
-        opens in its own window and works offline.
-      </p>
-    {/if}
+  <section class="group" aria-labelledby="install-heading">
+    <h2 id="install-heading">Install</h2>
+    <div class="card">
+      {#if pwa.canPrompt}
+        <p class="muted small-text">
+          Add Pushups to your home screen or desktop. It opens in its own window and works offline.
+        </p>
+        <button class="btn primary" onclick={() => pwa.install()}>Install app</button>
+      {:else}
+        <p class="muted small-text">
+          To install Pushups, tap the Share button in your browser, then choose Add to Home Screen.
+          It opens in its own window and works offline.
+        </p>
+      {/if}
+    </div>
   </section>
 {/if}
 
-<section class="card" aria-label="Reset">
-  <h2>Reset</h2>
-  <p class="muted small-text">
-    Erase everything on this device and start over: pushups, goal, groups and every account listed
-    here.
-  </p>
-  {#if confirmReset}
-    <div class="preview" role="group" aria-label="Confirm reset">
-      <p><strong>This can't be undone.</strong></p>
-      <ul class="small-text">
-        <li>Your pushups, goal and rest days are erased from this device.</li>
-        <li>
-          You leave all your groups. Your daily totals are removed from them, but members may keep
-          copies.
-        </li>
-        <li>
-          Other devices with your recovery phrase keep their data. Reset them too, or the old data
-          stays there.
-        </li>
-        <li>
-          You get a new recovery phrase. The old one still opens any copy left on the sync server.
-        </li>
-      </ul>
-      <p class="small-text">Export a backup above first if you may want your sessions back.</p>
-      {#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
-      <div class="row">
-        <button class="btn danger" onclick={reset} disabled={resetting}>
-          {resetting ? 'Erasing…' : 'Erase everything'}
-        </button>
-        <button class="btn" onclick={() => (confirmReset = false)} disabled={resetting}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  {:else}
-    <button class="btn danger" onclick={() => (confirmReset = true)}>Erase all data…</button>
-  {/if}
+<section class="card danger-zone" aria-labelledby="danger-heading">
+  <h2 id="danger-heading" class="danger-title">Danger zone</h2>
+  <p class="muted">Erases pushups, goal, groups and every account on this device. Export first.</p>
+  <button class="btn danger" onclick={openSheet}>Erase all data…</button>
 </section>
 
+<Sheet
+  open={confirmReset}
+  title="Erase everything on this device?"
+  danger
+  showClose={false}
+  locked={resetting}
+  onclose={() => (confirmReset = false)}
+>
+  <p>
+    This removes your pushups, goal, groups and every account listed here. <strong>
+      It can't be undone.
+    </strong>
+    Your recovery phrase is the only way back to synced data, so make sure you have it.
+  </p>
+  <ul class="small-text">
+    <li>Your pushups, goal and rest days are erased from this device.</li>
+    <li>
+      You leave all your groups. Your daily totals are removed from them, but members may keep
+      copies.
+    </li>
+    <li>
+      Other devices with your recovery phrase keep their data. Reset them too, or the old data stays
+      there.
+    </li>
+    <li>
+      You get a new recovery phrase. The old one still opens any copy left on the sync server.
+    </li>
+  </ul>
+  <button class="btn" onclick={exportJson}>Export a backup first</button>
+  <label class="field">
+    Type ERASE to confirm
+    <input
+      type="text"
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      placeholder="ERASE"
+      bind:value={eraseText}
+    />
+  </label>
+  {#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
+  <!-- Inside a dialog, where showModal() honours it. -->
+  <!-- svelte-ignore a11y_autofocus -->
+  <button class="btn primary" onclick={() => (confirmReset = false)} disabled={resetting} autofocus>
+    Keep my data
+  </button>
+  <button class="btn erase" onclick={reset} disabled={!canErase || resetting}>
+    {resetting ? 'Erasing…' : canErase ? 'Erase everything' : 'Erase all data (type ERASE first)'}
+  </button>
+</Sheet>
+
 <style>
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .note {
+    padding-inline: var(--s1);
+  }
+
+  .list {
+    gap: 0;
+  }
+
+  .row-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    width: 100%;
+    min-height: 56px;
+    padding: 0 var(--s3);
+    border-radius: var(--r-btn);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .row-link.active {
+    background: var(--soft);
+  }
+
+  .value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    text-align: right;
+    color: var(--mut);
+  }
+
   .row {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--s3);
   }
 
   .row > :global(*) {
@@ -457,41 +534,41 @@
 
   fieldset {
     border: 0;
-    padding: 0;
+    padding: var(--s3) var(--s3) 0;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s2);
   }
 
   legend {
     padding: 0;
-    margin-bottom: 0.35rem;
+    margin-bottom: var(--s1);
   }
 
   .chips {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 0.35rem;
-  }
-
-  .chips.modes {
-    grid-template-columns: repeat(2, 1fr);
+    gap: var(--s1);
   }
 
   .chip {
-    min-height: 44px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s1);
+    min-height: var(--tap);
+    border-radius: var(--r-btn);
+    background: var(--card);
+    border: 1px solid var(--line);
+    font-size: var(--t-small);
     font-weight: 700;
   }
 
   .chip.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-contrast);
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--acc-on);
   }
 
   .file {
@@ -509,27 +586,50 @@
   .preview {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.75rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    gap: var(--s3);
+    padding: var(--s3);
+    border-radius: var(--r-btn);
+    background: var(--bg);
   }
 
   .check {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s2);
     align-items: flex-start;
-    font-size: 0.9rem;
+    font-size: var(--t-small);
+  }
+
+  .notice,
+  .danger-title {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: 18px;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .notice {
+    color: var(--warn);
+  }
+
+  .danger-title {
+    color: var(--bad);
   }
 
   .phrase {
-    padding: 0.75rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    padding: var(--s4);
+    border: 1.5px dashed var(--line);
+    border-radius: var(--r-btn);
     font-family: ui-monospace, monospace;
-    font-size: 0.9rem;
     overflow-wrap: anywhere;
     user-select: all;
+  }
+
+  .phrase.masked {
+    text-align: center;
+    letter-spacing: 0.1em;
+    user-select: none;
   }
 
   .accounts {
@@ -538,17 +638,39 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s2);
   }
 
   .accounts li {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--s2);
   }
 
   .accounts span {
     flex: 1;
+  }
+
+  .btn.danger {
+    background: var(--card);
+    border: 1.5px solid var(--bad);
+  }
+
+  .danger-zone {
+    border: 2px solid var(--bad);
+  }
+
+  .erase:not(:disabled) {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: var(--bg);
+  }
+
+  .erase:disabled {
+    background: transparent;
+    border: 1.5px dashed var(--line);
+    color: var(--mut);
+    opacity: 1;
   }
 
   .error {

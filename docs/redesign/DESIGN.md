@@ -29,7 +29,7 @@ The accent `#f0561d` is distinctive and already the brand. Only the light-mode v
 
 **History**: backfill form, Rest day button, per-day cards with sessions and 44px Edit buttons, dashed rest-day row with Undo ("Doesn't break your streak", keep only if that matches current behaviour; verify before shipping the sentence).
 
-**Settings** (grouped): Goal (number, period, rest days), Your data (export, import with preview), Recovery phrase, Install, Danger zone last, visually separate (2px `--bad` outline).
+**Settings** (grouped): Goal (number and period open edit sheets, see below; rest days), Your data (export, import with preview), Recovery phrase, Install, Danger zone last, visually separate (2px `--bad` outline).
 - Recovery phrase: masked by default. **Show phrase** is a tap toggle that re-masks after 30 s or on leaving the page. **Copy** is a normal button; the note says to paste it somewhere safe and clear the clipboard. Keep the warning that anyone with the phrase can read the data.
 - Erase: opens a bottom sheet (`role="dialog"`): what is erased, cannot be undone, "Export a backup first", type `ERASE` to enable the destructive button. "Keep my data" is the primary button.
 
@@ -42,6 +42,50 @@ The accent `#f0561d` is distinctive and already the brand. Only the light-mode v
 - Daily target hit: ring turns `--good`, check badge appears.
 - Goal reached: one-time card with total and dates.
 - Streak milestones 7, 30, 100: streak ring fills, flame briefly swaps for a check. No confetti.
+
+## Settings: editing the goal and the period
+Both rows in Settings > Goal open a bottom sheet (`role="dialog"`, labelled, focus moves into the sheet and returns to the row on close). Nothing is saved until **Save**; Cancel, the close button, Escape and swiping the sheet down discard changes. The tapped row stays highlighted behind the scrim.
+
+**Pushups in the period**
+- Large numeric field (`inputmode="numeric"`, 28px bold, 2px `--acc` border when focused) with 56px minus and plus buttons stepping by 500 (`aria-label` "Decrease by 500" / "Increase by 500").
+- Preset chips 5,000, 10,000, 12,000, 15,000; the one matching the current value is filled with a check.
+- Helper text: whole numbers 1 to 100,000. Invalid input shows an inline error with an icon and keeps Save disabled.
+- Save is disabled until the value differs from the saved one.
+- Copy "plan, daily targets and forecast update to match; logged pushups stay": confirm against real behaviour before shipping. No new numbers are shown in the sheet.
+
+**Period**
+- Two-option control with `role="radiogroup"`: "Calendar year" or "Custom start date". Selected option has fill plus check.
+- Custom start date: native date input (calendar icon, 52px tall) and a summary card "The period" showing the existing range text, e.g. "28 Nov 2026 – 27 Nov 2027", updated live. Note: one year from the chosen day; the year doesn't have to start on 1 January.
+- Calendar year: year field with minus and plus buttons and the summary card ("1 Jan 2026 – 31 Dec 2026").
+- Range text comes from the existing date logic; do not compute new rules in the component.
+
+Starter structure (wire to the existing settings store):
+
+```svelte
+<script lang="ts">
+  let { value, onsave, onclose }: { value: number; onsave: (n: number) => void; onclose: () => void } = $props();
+  let draft = $state(value);
+  const valid = $derived(Number.isInteger(draft) && draft >= 1 && draft <= 100000);
+  const changed = $derived(draft !== value);
+  const step = (d: number) => (draft = Math.min(100000, Math.max(1, draft + d)));
+</script>
+
+<div class="scrim" onclick={onclose} aria-hidden="true"></div>
+<div class="sheet" role="dialog" aria-modal="true" aria-label="Pushups in the period">
+  <h2>Pushups in the period</h2>
+  <div class="field">
+    <button type="button" aria-label="Decrease by 500" onclick={() => step(-500)}>&minus;</button>
+    <input inputmode="numeric" bind:value={draft} aria-invalid={!valid} />
+    <button type="button" aria-label="Increase by 500" onclick={() => step(500)}>+</button>
+  </div>
+  <div class="actions">
+    <button type="button" onclick={onclose}>Cancel</button>
+    <button type="button" class="primary" disabled={!valid || !changed} onclick={() => onsave(draft)}>Save goal</button>
+  </div>
+</div>
+```
+
+Sheet styling: `--card` background, `--r-sheet` top corners, `--scrim` backdrop, 40px drag handle, bottom padding includes `env(safe-area-inset-bottom)`. On tablet and desktop render it as a centred dialog about 420px wide instead of a bottom sheet. Slide-up transition uses `--dur` and `--ease`, and is instant under reduced motion.
 
 ## Components
 
