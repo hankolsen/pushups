@@ -2,10 +2,10 @@
   import { toDateString } from '#lib/domain/dates.js';
   import { formatDateLong, formatNumber, formatPeriod } from '#lib/format.js';
   import { getStore } from '#lib/store.svelte.js';
-  import Icon from '#lib/components/Icon.svelte';
   import ProgressRing from '#lib/components/ProgressRing.svelte';
   import QuickAdd from '#lib/components/QuickAdd.svelte';
   import StatusPill from '#lib/components/StatusPill.svelte';
+  import StreakBadge from '#lib/components/StreakBadge.svelte';
   import YearBanner from '#lib/components/YearBanner.svelte';
 
   const store = getStore();
@@ -49,11 +49,7 @@
     <p class="muted">{formatDateLong(store.today)}</p>
   </div>
   {#if stats.streaks.current > 0}
-    <span class="streak" title="Current streak">
-      <Icon name="flame" size={18} />
-      {stats.streaks.current}
-      {stats.streaks.current === 1 ? 'day' : 'days'}
-    </span>
+    <StreakBadge days={stats.streaks.current} />
   {/if}
 </header>
 
@@ -141,18 +137,6 @@
     gap: 1rem;
   }
 
-  .streak {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.3rem 0.7rem;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 700;
-    font-size: 0.85rem;
-  }
-
   .hero {
     display: flex;
     flex-direction: column;
@@ -182,8 +166,10 @@
 
   .goal-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--s2);
   }
 
   .goal-numbers {

@@ -1,5 +1,16 @@
 <script lang="ts">
-  type Name = 'today' | 'progress' | 'groups' | 'history' | 'settings' | 'flame' | 'check';
+  type Name =
+    | 'today'
+    | 'progress'
+    | 'groups'
+    | 'history'
+    | 'settings'
+    | 'flame'
+    | 'check'
+    | 'arrow-up'
+    | 'arrow-down'
+    | 'flag'
+    | 'x';
 
   let { name, size = 24 }: { name: Name; size?: number } = $props();
 
@@ -14,6 +25,10 @@
     flame:
       'M12 22c4 0 7-2.8 7-6.8 0-3.2-2-5.4-3.6-7.2-.6 1.4-1.4 2.2-2.4 2.6.4-3-.8-6-3.8-8.6.2 3.4-1.6 5.2-3 7C4.8 10.8 5 13 5 15.2 5 19.2 8 22 12 22Z',
     check: 'm5 12.5 4.5 4.5L19 7.5',
+    'arrow-up': 'M12 19V9M7 13l5-5 5 5',
+    'arrow-down': 'M12 5v10M7 11l5 5 5-5',
+    flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
+    x: 'M6 6l12 12M18 6L6 18',
   };
 </script>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Stats } from '#lib/domain/stats.js';
   import { formatNumber } from '#lib/format.js';
+  import Icon from './Icon.svelte';
 
   let { stats }: { stats: Stats } = $props();
 
@@ -8,41 +9,61 @@
     const delta = Math.round(Math.abs(stats.delta));
     switch (stats.status) {
       case 'complete':
-        return { tone: 'good', text: 'Goal reached' };
+        return { tone: 'good', icon: 'flag', text: 'Goal reached' } as const;
       case 'missed':
-        return { tone: 'bad', text: 'Goal missed' };
+        return { tone: 'bad', icon: 'x', text: 'Goal missed' } as const;
       case 'upcoming':
-        return { tone: 'muted', text: 'Not started' };
+        return { tone: 'muted', icon: 'today', text: 'Not started' } as const;
       case 'ahead':
-        return { tone: 'good', text: `${formatNumber(delta)} ahead of plan` };
+        return {
+          tone: 'good',
+          icon: 'arrow-up',
+          text: `${formatNumber(delta)} ahead of plan`,
+        } as const;
       case 'on-track':
-        return { tone: 'good', text: 'On track' };
+        return { tone: 'good', icon: 'check', text: 'On track' } as const;
       case 'behind':
-        return { tone: 'bad', text: `${formatNumber(delta)} behind plan` };
+        return {
+          tone: 'warn',
+          icon: 'arrow-down',
+          text: `${formatNumber(delta)} behind plan`,
+        } as const;
     }
   });
 </script>
 
-<span class={['pill', view.tone]}>{view.text}</span>
+<span class={['pill', view.tone]}>
+  <Icon name={view.icon} size={16} />
+  {view.text}
+</span>
 
 <style>
   .pill {
-    display: inline-block;
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 var(--s3);
+    border: 1.5px solid currentColor;
+    border-radius: var(--r-pill);
+    font-size: var(--t-small);
     font-weight: 700;
-    background: var(--surface-2);
-    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--mut);
   }
 
   .good {
-    background: color-mix(in srgb, var(--good) 16%, transparent);
     color: var(--good);
   }
 
+  .warn {
+    color: var(--warn);
+  }
+
   .bad {
-    background: color-mix(in srgb, var(--bad) 16%, transparent);
     color: var(--bad);
   }
 </style>
