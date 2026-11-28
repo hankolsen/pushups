@@ -16,6 +16,16 @@
   let invite = $state('');
   let editingName = $state(false);
 
+  // On a touch screen, focusing the field would open the keyboard before anyone asked for it.
+  const typing = matchMedia('(pointer: fine)').matches;
+
+  const initial = $derived(Array.from(groups.profileName ?? '')[0]?.toUpperCase() ?? '');
+
+  const startEdit = () => {
+    displayName = groups.profileName ?? '';
+    editingName = true;
+  };
+
   const nameValid = $derived(displayName.trim().length > 0);
   const groupNameValid = $derived(groupName.trim().length > 0);
   const needsName = $derived(groups.profileName === null);
@@ -65,65 +75,83 @@
   };
 </script>
 
-<header>
-  <h1>Groups</h1>
-  {#if !needsName}
-    <p class="muted">
-      Showing as <strong>{groups.profileName}</strong> ·
-      <button class="link" type="button" onclick={() => (editingName = !editingName)}>
-        {editingName ? 'Cancel' : 'Change name'}
-      </button>
-    </p>
-  {/if}
-</header>
+<h1>Groups</h1>
 
-{#if needsName || editingName}
-  <form class={['card', { step: needsName }]} onsubmit={saveName} aria-label="Your name">
-    <h2>{needsName ? 'Step 1 · Pick a name' : 'Change your name'}</h2>
-    <p class="muted">
-      Group members see this name and the pushups you log, day by day. Pick something you're happy
-      for friends to see.
-    </p>
-    <label class="field">
-      Display name
-      <input
-        type="text"
-        maxlength={MAX_NAME}
-        autocomplete="nickname"
-        placeholder={groups.profileName ?? 'e.g. Sam'}
-        bind:value={displayName}
-      />
-    </label>
-    <button
-      class={['btn', { primary: needsName }]}
-      type="submit"
-      disabled={!nameValid || displayName.trim() === groups.profileName}
-    >
-      Save name
-    </button>
-  </form>
-{/if}
+<section class="block" aria-labelledby="you-heading">
+  <h2 id="you-heading" class="section">You</h2>
+
+  {#if needsName || editingName}
+    <form class={['card', { step: needsName }]} onsubmit={saveName} aria-label="Your name">
+      <h3 class="label">{needsName ? 'Step 1 · Pick a name' : 'Change your name'}</h3>
+      <p class="muted">
+        Group members see this name and the pushups you log, day by day. Pick something you're happy
+        for friends to see.
+      </p>
+      <label class="field">
+        Display name
+        <!-- Not on touch screens, where it would open the keyboard. -->
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          type="text"
+          maxlength={MAX_NAME}
+          autocomplete="nickname"
+          placeholder={groups.profileName ?? 'e.g. Sam'}
+          bind:value={displayName}
+          autofocus={typing && editingName}
+        />
+      </label>
+      <div class="actions">
+        <button
+          class={['btn', { primary: needsName }]}
+          type="submit"
+          disabled={!nameValid || displayName.trim() === groups.profileName}
+        >
+          Save name
+        </button>
+        {#if editingName}
+          <button class="btn" type="button" onclick={() => (editingName = false)}>Cancel</button>
+        {/if}
+      </div>
+    </form>
+  {:else}
+    <div class="card me">
+      <span class="avatar" aria-hidden="true">{initial}</span>
+      <div class="me-text">
+        <p class="label">Your display name</p>
+        <p class="me-name">{groups.profileName}</p>
+        <p class="muted small-text">
+          This is how you appear to members of your groups, along with your daily pushups.
+        </p>
+      </div>
+      <button class="btn" type="button" onclick={startEdit}>Edit</button>
+    </div>
+  {/if}
+</section>
 
 {#if groups.groups.length > 0}
-  <section class="card" aria-label="Your groups">
-    <h2>Your groups</h2>
-    <ul class="list">
-      {#each groups.groups as group (group.id)}
-        {@const glanced = glance(group.ownerId)}
-        <li>
-          <a href={resolve('/groups/[id]', { id: group.ownerId })}>
-            <span class="info">
-              <strong>{group.name ?? 'Loading group…'}</strong>
-              <span class="muted small-text">{glanced.members} · {glanced.leader}</span>
-            </span>
-            {#if glanced.rank !== null}
-              <span class="rank">You're {formatOrdinal(glanced.rank)}</span>
-            {/if}
-            <Icon name="chevron-right" />
-          </a>
-        </li>
-      {/each}
-    </ul>
+  <section class="block" aria-labelledby="groups-heading">
+    <h2 id="groups-heading" class="section">
+      Your groups <span class="count">· {groups.groups.length}</span>
+    </h2>
+    <div class="card">
+      <ul class="list">
+        {#each groups.groups as group (group.id)}
+          {@const glanced = glance(group.ownerId)}
+          <li>
+            <a href={resolve('/groups/[id]', { id: group.ownerId })}>
+              <span class="info">
+                <strong>{group.name ?? 'Loading group…'}</strong>
+                <span class="muted small-text">{glanced.members} · {glanced.leader}</span>
+              </span>
+              {#if glanced.rank !== null}
+                <span class="rank">You're {formatOrdinal(glanced.rank)}</span>
+              {/if}
+              <Icon name="chevron-right" />
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </div>
   </section>
 {/if}
 
@@ -173,21 +201,79 @@
 {/if}
 
 <style>
-  header {
+  .block {
     display: flex;
     flex-direction: column;
-    gap: var(--s1);
+    gap: var(--s2);
   }
 
-  .link {
-    min-height: var(--tap);
-    padding: 0 var(--s1);
-    color: inherit;
-    text-decoration: underline;
+  .section {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--ink);
+  }
+
+  .count {
+    font-weight: 600;
+    color: var(--mut);
+  }
+
+  .label {
+    font-size: var(--t-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: var(--label-track);
+    color: var(--mut);
   }
 
   .card.step {
     border: 2px solid var(--acc);
+  }
+
+  .card.me {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s4);
+  }
+
+  .avatar {
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--soft);
+    color: var(--acc-text);
+    font-size: 24px;
+    font-weight: 800;
+  }
+
+  .me-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .me-name {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--s3);
+  }
+
+  .actions .btn {
+    flex: 1;
   }
 
   .list {
