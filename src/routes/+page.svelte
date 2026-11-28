@@ -226,7 +226,10 @@
 
   .toast {
     position: fixed;
-    inset: auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--dock-h) + var(--s3)) 0;
+    inset: auto 0 0 0;
+    bottom: calc(
+      max(var(--kb, 0px), var(--tabbar) + env(safe-area-inset-bottom)) + var(--dock-h) + var(--s3)
+    );
     z-index: 20;
     width: calc(100% - 2 * var(--s4));
     max-width: calc(var(--content-w) - 2 * var(--s4));

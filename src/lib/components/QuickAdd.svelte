@@ -42,7 +42,9 @@
 <style>
   .dock {
     position: fixed;
-    inset: auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom)) 0;
+    inset: auto 0 0 0;
+    /* Above the tab bar, or right on the keyboard when it is up and hides the tab bar. */
+    bottom: max(var(--kb, 0px), calc(var(--tabbar) + env(safe-area-inset-bottom)));
     z-index: 9;
     max-width: var(--content-w);
     margin-inline: auto;

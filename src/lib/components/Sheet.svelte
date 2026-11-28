@@ -34,23 +34,32 @@
     else if (!open && dialog.open) dialog.close();
   };
 
-  // iOS leaves the layout viewport behind the keyboard and pans the page to show the field.
-  // Lifting the sheet by what the keyboard covers keeps the field in view, so nothing pans.
-  const liftAboveKeyboard: Attachment<HTMLDialogElement> = (dialog) => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const update = () => {
-      // A pinch zoom also shrinks the visual viewport, and that is not a keyboard.
-      const covered =
-        viewport.scale === 1 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
-      dialog.style.setProperty('--lift', `${Math.max(0, Math.round(covered))}px`);
+  // Dragging on the sheet or the dimmed area pans the page behind it, and with the keyboard up iOS
+  // pans the sheet along with it. Only the sheet's own content may scroll, and only if it overflows.
+  // A gesture scrolls whatever is under the finger where it starts, so that is what is judged:
+  // a touch in the strip between the sheet and the keyboard is not on the sheet, even if the
+  // finger then slides onto it.
+  const holdStill: Attachment<HTMLDialogElement> = (dialog) => {
+    let scrollsSheet = false;
+    const onTouchStart = (event: TouchEvent) => {
+      const box = dialog.getBoundingClientRect();
+      const { clientX, clientY } = event.touches[0];
+      const insideSheet =
+        clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+      scrollsSheet = dialog.open && insideSheet && dialog.scrollHeight > dialog.clientHeight;
     };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
+    const onTouchMove = (event: TouchEvent) => {
+      if (!dialog.open) return;
+      if (event.touches.length > 1) return; // a pinch zoom
+      if (event.target instanceof HTMLInputElement) return; // moving the caret
+      if (!scrollsSheet) event.preventDefault();
+    };
+    // On the document, so a touch that lands outside the dialog element is held still too.
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
     };
   };
 
@@ -90,7 +99,7 @@
   aria-labelledby={titleId}
   style:transform={dragY > 0 ? `translateY(${dragY}px)` : undefined}
   {@attach sync}
-  {@attach liftAboveKeyboard}
+  {@attach holdStill}
   {onclose}
   onclick={backdropClose}
   oncancel={(event) => locked && event.preventDefault()}
@@ -123,8 +132,8 @@
   .sheet {
     width: 100%;
     max-width: var(--content-w);
-    max-height: calc(90dvh - var(--lift, 0px));
-    margin: auto auto var(--lift, 0px);
+    max-height: calc(90dvh - var(--kb, 0px));
+    margin: auto auto var(--kb, 0px);
     overscroll-behavior: contain;
     padding: 0 var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
     border: 0;
@@ -140,6 +149,15 @@
     flex-direction: column;
     gap: var(--s3);
     animation: rise var(--dur) var(--ease);
+  }
+
+  /* With the keyboard up there is little room, so spend less of it on spacing. */
+  :global(html[data-keyboard]) .sheet {
+    gap: var(--s2);
+  }
+
+  :global(html[data-keyboard]) .sheet .grip {
+    padding-block: var(--s2);
   }
 
   .sheet::backdrop {

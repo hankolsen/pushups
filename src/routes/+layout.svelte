@@ -7,6 +7,7 @@
   import AppGate from '#lib/components/AppGate.svelte';
   import Splash from '#lib/components/Splash.svelte';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
+  import { trackKeyboard } from '#lib/keyboard.js';
   import { pwa } from '#lib/pwa.svelte.js';
 
   let { children }: LayoutProps = $props();
@@ -15,6 +16,7 @@
 
   onMount(() => {
     void pwa.keepData();
+    return trackKeyboard();
   });
 </script>
 
