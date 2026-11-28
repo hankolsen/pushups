@@ -227,6 +227,33 @@ button {
   min-height: 5rem;
 }
 
+/* Let a field shrink to its container; a date input otherwise holds on to its native width. */
+.field,
+.field input[type='date'] {
+  min-width: 0;
+}
+
+.field input[type='date'] {
+  max-width: 100%;
+}
+
+/*
+ * iOS ignores box-sizing on a native date input and adds the padding and border outside the
+ * 100% width, so it sticks out of its card. Dropping the native look makes it a normal box.
+ * Scoped to iOS: elsewhere this could hide the browser's own calendar button.
+ */
+@supports (-webkit-touch-callout: none) {
+  .field input[type='date'] {
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+
+  .field input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
 .muted {
   color: var(--mut);
 }
