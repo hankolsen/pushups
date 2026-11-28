@@ -91,13 +91,14 @@
         Add session
       </button>
       <button
-        class="btn"
+        class={['btn', 'rest-toggle', { on: formDateIsRest }]}
         type="button"
+        aria-pressed={formDateIsRest}
         disabled={!dateValid}
         onclick={() => store.setRest(formDate, !formDateIsRest)}
       >
-        <Icon name="moon" size={20} />
-        {formDateIsRest ? 'Unmark rest day' : 'Rest day'}
+        <Icon name={formDateIsRest ? 'check' : 'moon'} size={20} />
+        Rest day
       </button>
     </div>
   </form>
@@ -139,6 +140,18 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--s3);
+  }
+
+  /* Both buttons share half the card, so neither may wrap on a narrow phone. */
+  .actions .btn {
+    white-space: nowrap;
+    padding-inline: var(--s2);
+  }
+
+  .rest-toggle.on {
+    background: var(--soft);
+    border-color: var(--acc);
+    color: var(--acc-text);
   }
 
   .actions {
