@@ -50,6 +50,18 @@ describe('exchange', () => {
     expect(parseImport(bad).settings?.startDate).toBeNull();
   });
 
+  it('skips settings the database would reject', () => {
+    for (const bad of [
+      { year: 1999, goal: 100 },
+      { year: 2025, goal: 0 },
+    ]) {
+      const json = JSON.stringify({ settings: { ...bad, restWeekdays: [] }, sessions: [] });
+      const parsed = parseImport(json);
+      expect(parsed.settings).toBeNull();
+      expect(parsed.problems).toHaveLength(1);
+    }
+  });
+
   it('round-trips CSV', () => {
     const csv = toCsv([
       { date: '2026-01-02', count: 20 },

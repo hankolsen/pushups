@@ -105,23 +105,28 @@ const parseJson = (text: string): ParsedImport => {
 
   const settings = record.settings as
     Partial<NonNullable<ExportData['settings']>> | null | undefined;
+  // Ranges match the database schema; saving anything outside them throws.
+  const inRange = (value: unknown, min: number, max: number): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
   if (
     settings &&
-    Number.isInteger(settings.year) &&
-    Number.isInteger(settings.goal) &&
+    inRange(settings.year, 2000, 2100) &&
+    inRange(settings.goal, 1, 1_000_000) &&
     Array.isArray(settings.restWeekdays)
   ) {
     result.settings = {
-      year: settings.year!,
+      year: settings.year,
       startDate:
         typeof settings.startDate === 'string' && isDateString(settings.startDate)
           ? settings.startDate
           : null,
-      goal: settings.goal!,
+      goal: settings.goal,
       restWeekdays: settings.restWeekdays.filter(
         (day) => Number.isInteger(day) && day >= 0 && day <= 6,
       ),
     };
+  } else if (settings) {
+    result.problems.push('The settings are invalid and were skipped.');
   }
 
   if (!('sessions' in record) && !('restDays' in record)) {

@@ -6,8 +6,10 @@
   import { formatNumber } from '#lib/format.js';
   import { inviteUrl } from '#lib/groups.js';
   import { getGroups } from '#lib/groups.svelte.js';
+  import { getStore } from '#lib/store.svelte.js';
 
   const groups = getGroups();
+  const store = getStore();
 
   const group = $derived(groups.group(page.params.id ?? ''));
 
@@ -83,12 +85,14 @@
       <ol class="toplist">
         {#each standings as standing (standing.memberId)}
           {@const you = standing.memberId === groups.memberId}
+          <!-- Others' streaks come from totals only, so only yours can skip rest days. -->
+          {@const streak = you ? store.stats.streaks.current : standing.streak}
           <li class={{ you }}>
             <span class="rank num">{standing.rank}</span>
             <span class="who">
               <strong>{standing.name}{you ? ' (you)' : ''}</strong>
               <span class="muted small-text">
-                {#if standing.streak > 0}{standing.streak}-day streak ·
+                {#if streak > 0}{streak}-day streak ·
                 {/if}{formatNumber(standing.today)} today
               </span>
             </span>
