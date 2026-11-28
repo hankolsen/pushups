@@ -2,23 +2,26 @@
   import { diffDays, type DateString } from '#lib/domain/dates.js';
   import { niceAxis } from '#lib/domain/chart.js';
   import type { DayPoint } from '#lib/domain/stats.js';
-  import { formatMonth, formatNumber, formatPeriod } from '#lib/format.js';
+  import { formatMonth, formatNumber, formatPeriod, formatSigned } from '#lib/format.js';
 
   let {
     days,
     projection,
     goal,
     today,
+    delta,
   }: {
     days: readonly DayPoint[];
     projection: readonly { date: DateString; value: number }[];
     goal: number;
     today: DateString;
+    /** Pushups ahead of (positive) or behind (negative) the plan today. */
+    delta: number;
   } = $props();
 
-  const W = 640;
-  const H = 300;
-  const margin = { top: 14, right: 14, bottom: 28, left: 48 };
+  const W = 360;
+  const H = 260;
+  const margin = { top: 22, right: 12, bottom: 28, left: 40 };
   const innerW = W - margin.left - margin.right;
   const innerH = H - margin.top - margin.bottom;
 
@@ -39,20 +42,33 @@
   const past = $derived(days.filter((day) => !day.future));
   const actualPoints = $derived(past.map((day) => ({ date: day.date, value: day.cumulative })));
   const actualPath = $derived(line(actualPoints));
-  const areaPath = $derived(
-    actualPoints.length > 0
-      ? `${actualPath} L${x(actualPoints.at(-1)!.date).toFixed(1)},${y(0)} L${x(actualPoints[0].date).toFixed(1)},${y(0)} Z`
+  // The gap between actual and plan. shortcut: one colour for the whole gap, the colour of
+  // today's standing, so a year that crossed the plan line shades its early part the same;
+  // split the shape at each crossing if that ever matters.
+  const gapPath = $derived(
+    past.length > 1
+      ? `${actualPath} ${[...past]
+          .reverse()
+          .map((day) => `L${x(day.date).toFixed(1)},${y(day.ideal).toFixed(1)}`)
+          .join(' ')} Z`
       : '',
   );
   const idealPath = $derived(line(days.map((day) => ({ date: day.date, value: day.ideal }))));
   const projectionPath = $derived(line(projection));
 
-  const monthStarts = $derived(days.filter((day) => day.date.endsWith('-01')));
+  // Every third month keeps the labels apart on a phone.
+  const monthStarts = $derived(
+    days.filter((day) => day.date.endsWith('-01')).filter((_, index) => index % 3 === 0),
+  );
   const todayPoint = $derived(past.at(-1));
   const showToday = $derived(todayPoint !== undefined && todayPoint.date === today);
+  const labelRight = $derived(todayPoint !== undefined && x(todayPoint.date) > W * 0.6);
   const period = $derived(formatPeriod({ start: first, end: days.at(-1)!.date }));
   const summary = $derived(
-    `Cumulative pushups in ${period}: ${formatNumber(todayPoint?.cumulative ?? 0)} so far, goal ${formatNumber(goal)}.`,
+    `Cumulative pushups in ${period}: ${formatNumber(todayPoint?.cumulative ?? 0)} so far, goal ${formatNumber(goal)}.` +
+      (showToday
+        ? ` ${formatNumber(Math.abs(delta))} ${delta < 0 ? 'behind' : 'ahead of'} plan.`
+        : ''),
   );
 </script>
 
@@ -77,15 +93,23 @@
     {/each}
 
     <line class="goal" x1={margin.left} x2={W - margin.right} y1={y(goal)} y2={y(goal)} />
-    <text class="goal-label" x={margin.left + 4} y={y(goal) - 6}>Goal {formatNumber(goal)}</text>
+    <text class="axis" x={margin.left + 4} y={y(goal) - 6}>Goal {formatNumber(goal)}</text>
 
+    <path class={['gap', delta < 0 ? 'behind' : 'ahead']} d={gapPath} />
     <path class="ideal" d={idealPath} />
-    <path class="area" d={areaPath} />
     <path class="projection" d={projectionPath} />
     <path class="actual" d={actualPath} />
 
     {#if showToday && todayPoint}
-      <circle class="dot" cx={x(todayPoint.date)} cy={y(todayPoint.cumulative)} r="5" />
+      <circle class="dot" cx={x(todayPoint.date)} cy={y(todayPoint.cumulative)} r="6" />
+      <text
+        class={['gap-label', delta < 0 ? 'behind' : 'ahead']}
+        x={x(todayPoint.date) + (labelRight ? -8 : 12)}
+        y={y(todayPoint.cumulative) + (delta < 0 ? 24 : -14)}
+        text-anchor={labelRight ? 'end' : 'start'}
+      >
+        {formatSigned(delta)} vs plan
+      </text>
     {/if}
   </svg>
   <figcaption>
@@ -107,26 +131,19 @@
   }
 
   .grid {
-    stroke: var(--border);
+    stroke: var(--line);
     stroke-width: 1;
   }
 
   .axis {
-    fill: var(--muted);
-    font-size: 11px;
+    fill: var(--mut);
+    font-size: 12px;
   }
 
   .goal {
-    stroke: var(--good);
-    stroke-width: 1.5;
-    stroke-dasharray: 2 5;
-    stroke-linecap: round;
-  }
-
-  .goal-label {
-    fill: var(--good);
-    font-size: 11px;
-    font-weight: 700;
+    stroke: var(--mut);
+    stroke-width: 1;
+    opacity: 0.6;
   }
 
   path {
@@ -135,59 +152,78 @@
     stroke-linecap: round;
   }
 
+  .gap {
+    stroke: none;
+    opacity: 0.25;
+  }
+
+  .gap.behind {
+    fill: var(--warn);
+  }
+
+  .gap.ahead {
+    fill: var(--good);
+  }
+
   .ideal {
-    stroke: var(--muted);
-    stroke-width: 1.5;
+    stroke: var(--blue);
+    stroke-width: 2;
     stroke-dasharray: 6 5;
   }
 
-  .area {
-    fill: var(--accent);
-    opacity: 0.14;
-    stroke: none;
-  }
-
   .projection {
-    stroke: var(--accent);
-    stroke-width: 2;
-    stroke-dasharray: 1 5;
-    opacity: 0.85;
+    stroke: var(--acc);
+    stroke-width: 3;
+    stroke-dasharray: 0.1 7;
   }
 
   .actual {
-    stroke: var(--accent);
-    stroke-width: 3;
+    stroke: var(--acc);
+    stroke-width: 4;
   }
 
   .dot {
-    fill: var(--accent);
-    stroke: var(--surface);
-    stroke-width: 2.5;
+    fill: var(--card);
+    stroke: var(--acc);
+    stroke-width: 3.5;
+  }
+
+  .gap-label {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .gap-label.behind {
+    fill: var(--warn);
+  }
+
+  .gap-label.ahead {
+    fill: var(--good);
   }
 
   figcaption {
     display: flex;
-    gap: 1rem;
-    justify-content: center;
-    margin-top: 0.5rem;
-    font-size: 0.8rem;
-    color: var(--muted);
+    flex-wrap: wrap;
+    gap: var(--s4);
+    margin-top: var(--s2);
+    font-size: var(--t-small);
+    color: var(--ink);
   }
 
   .key::before {
     content: '';
     display: inline-block;
-    width: 18px;
+    width: 24px;
     margin-right: 6px;
     vertical-align: middle;
-    border-top: 3px solid var(--accent);
+    border-top: 4px solid var(--acc);
   }
 
   .ideal-key::before {
-    border-top: 2px dashed var(--muted);
+    border-top: 2px dashed var(--blue);
   }
 
   .projection-key::before {
-    border-top: 3px dotted var(--accent);
+    border-top: 3px dotted var(--acc);
   }
 </style>

@@ -46,16 +46,15 @@
   };
 
   const dayNames = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
+
+  const activeDays = $derived(days.filter((day) => day.count > 0).length);
+  const summary = $derived(
+    `Pushups per day across the year: ${activeDays} ${activeDays === 1 ? 'day' : 'days'} with pushups so far.`,
+  );
 </script>
 
 <div class="scroller" {@attach scrollToToday}>
-  <svg
-    {width}
-    {height}
-    viewBox="0 0 {width} {height}"
-    role="img"
-    aria-label="Pushups per day across the year"
-  >
+  <svg {width} {height} viewBox="0 0 {width} {height}" role="img" aria-label={summary}>
     {#each monthLabels as month (month.col)}
       <text class="axis" x={LABEL_W + month.col * STEP} y={10}>{month.label}</text>
     {/each}
@@ -92,6 +91,15 @@
     {/each}
   </svg>
 </div>
+<p class="legend" aria-hidden="true">
+  Less
+  <span class="swatch level-0"></span>
+  <span class="swatch level-1"></span>
+  <span class="swatch level-2"></span>
+  <span class="swatch level-3"></span>
+  <span class="swatch level-4"></span>
+  More
+</p>
 
 <style>
   .scroller {
@@ -105,28 +113,31 @@
   }
 
   .axis {
-    fill: var(--muted);
-    font-size: 9px;
+    fill: var(--mut);
+    font-size: 10px;
   }
 
   .cell {
-    fill: var(--surface-2);
+    fill: var(--line);
   }
 
   .level-1 {
-    fill: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
+    fill: var(--acc);
+    fill-opacity: 0.3;
   }
 
   .level-2 {
-    fill: color-mix(in srgb, var(--accent) 55%, var(--surface-2));
+    fill: var(--acc);
+    fill-opacity: 0.55;
   }
 
   .level-3 {
-    fill: color-mix(in srgb, var(--accent) 78%, var(--surface-2));
+    fill: var(--acc);
+    fill-opacity: 0.8;
   }
 
   .level-4 {
-    fill: var(--accent);
+    fill: var(--acc);
   }
 
   .cell.future {
@@ -135,13 +146,45 @@
 
   .cell.rest {
     fill: none;
-    stroke: var(--border);
+    stroke: var(--mut);
     stroke-width: 1.5;
     stroke-dasharray: 2 2;
   }
 
   .cell.today {
-    stroke: var(--text);
+    stroke: var(--ink);
     stroke-width: 2;
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: var(--s2);
+    font-size: var(--t-small);
+    color: var(--mut);
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--acc);
+  }
+
+  .swatch.level-0 {
+    background: var(--line);
+  }
+
+  .swatch.level-1 {
+    opacity: 0.3;
+  }
+
+  .swatch.level-2 {
+    opacity: 0.55;
+  }
+
+  .swatch.level-3 {
+    opacity: 0.8;
   }
 </style>

@@ -76,6 +76,7 @@
     projection={stats.projectionSeries}
     goal={stats.goal}
     today={stats.today}
+    delta={stats.delta}
   />
 </section>
 

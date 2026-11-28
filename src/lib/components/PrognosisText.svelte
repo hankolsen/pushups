@@ -32,7 +32,7 @@
       {/if}
     </p>
   {:else}
-    <p class="headline bad">On pace for {formatNumber(prognosis.finalTotal)} by year end.</p>
+    <p class="headline warn">On pace for {formatNumber(prognosis.finalTotal)} by year end.</p>
     <p class="detail">
       That's {formatNumber(prognosis.shortfall)} short of the goal. You're averaging
       {formatDecimal(prognosis.pace)} a day; aim for {formatNumber(prognosis.requiredPace)} a day to make
@@ -49,19 +49,22 @@
   }
 
   .headline {
-    font-weight: 700;
+    font-size: var(--t-h2);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
   }
 
   .detail {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--t-body);
   }
 
   .good {
     color: var(--good);
   }
 
-  .bad {
-    color: var(--bad);
+  .warn {
+    color: var(--warn);
   }
 </style>
