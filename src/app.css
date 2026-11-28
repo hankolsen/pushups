@@ -48,6 +48,8 @@
   --tabbar: 76px;
   --quick-h: 72px;
   --content-w: 480px;
+  /* Today's quick-add dock: padding, 72px buttons and the custom row. Pages reserve this much room above the tab bar. */
+  --dock-h: 160px;
   /* motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 80ms;

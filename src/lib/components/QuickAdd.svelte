@@ -18,10 +18,10 @@
   };
 </script>
 
-<div class="quick">
+<div class="dock">
   <div class="presets">
     {#each PUSHUP_PRESETS as count (count)}
-      <button class="btn preset" onclick={() => onadd(count)}>+{count}</button>
+      <button type="button" class="preset" onclick={() => onadd(count)}>+{count}</button>
     {/each}
   </div>
   <form onsubmit={submit}>
@@ -35,44 +35,86 @@
       placeholder="Custom amount"
       bind:value={custom}
     />
-    <button class="btn primary" type="submit" disabled={!customValid}>Add</button>
+    <button class="add" type="submit" disabled={!customValid}>Add</button>
   </form>
 </div>
 
 <style>
-  .quick {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+  .dock {
+    position: fixed;
+    inset: auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom)) 0;
+    z-index: 9;
+    max-width: var(--content-w);
+    margin-inline: auto;
+    padding: var(--s4);
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--shadow-dock);
+  }
+
+  /* Matches the tab bar once the screen is wider than the app. */
+  @media (min-width: 520px) {
+    .dock {
+      border-inline: 1px solid var(--line);
+    }
   }
 
   .presets {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 0.5rem;
+    gap: 10px;
   }
 
   .preset {
-    min-height: 56px;
-    font-size: 1.15rem;
-    background: var(--accent-soft);
-    border-color: transparent;
-    color: var(--accent);
+    min-height: var(--quick-h);
+    border-radius: var(--r-quick);
+    background: var(--acc);
+    color: var(--acc-on);
+    font-size: 26px;
+    font-weight: 800;
+    transition:
+      transform var(--dur-fast),
+      filter var(--dur-fast);
+  }
+
+  .preset:active {
+    transform: scale(0.96);
+    filter: brightness(0.9);
   }
 
   form {
     display: flex;
-    gap: 0.5rem;
+    gap: 10px;
+    margin-top: 10px;
   }
 
   input {
     flex: 1;
     min-width: 0;
-    min-height: 44px;
-    padding: 0 0.75rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    font-size: 1rem;
+    min-height: var(--tap);
+    padding: 0 14px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: var(--t-body);
+  }
+
+  .add {
+    min-width: 96px;
+    min-height: var(--tap);
+    border-radius: var(--r-btn);
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font-size: var(--t-body);
+    font-weight: 700;
+  }
+
+  .add:disabled {
+    background: var(--line);
+    color: var(--mut);
+    cursor: not-allowed;
   }
 </style>

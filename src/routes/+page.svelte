@@ -3,10 +3,8 @@
   import { formatDateLong, formatNumber, formatPeriod } from '#lib/format.js';
   import { getStore } from '#lib/store.svelte.js';
   import Icon from '#lib/components/Icon.svelte';
-  import PrognosisText from '#lib/components/PrognosisText.svelte';
   import ProgressRing from '#lib/components/ProgressRing.svelte';
   import QuickAdd from '#lib/components/QuickAdd.svelte';
-  import SessionList from '#lib/components/SessionList.svelte';
   import StatusPill from '#lib/components/StatusPill.svelte';
   import YearBanner from '#lib/components/YearBanner.svelte';
 
@@ -15,15 +13,25 @@
 
   const todaySessions = $derived(store.sessions.filter((session) => session.date === store.today));
   const targetMet = $derived(stats.dailyTarget > 0 && stats.doneToday >= stats.dailyTarget);
+  const ringLabel = $derived(
+    stats.dailyTarget > 0
+      ? `${stats.doneToday} of ${stats.dailyTarget} pushups today${targetMet ? ', target hit' : ''}`
+      : `${stats.doneToday} pushups today`,
+  );
 
   let undo = $state<{ id: (typeof store.sessions)[number]['id']; count: number } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // The toast waits while its Undo button has focus.
+  const startUndoTimer = () => {
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => (undo = null), 6000);
+  };
+
   const add = (count: number) => {
     const id = store.add(toDateString(), count);
     undo = { id, count };
-    clearTimeout(undoTimer);
-    undoTimer = setTimeout(() => (undo = null), 6000);
+    startUndoTimer();
   };
 
   const undoAdd = () => {
@@ -51,14 +59,14 @@
 
 <YearBanner />
 
-<section class="card hero" aria-label="Today's progress">
-  <ProgressRing value={stats.doneToday} max={stats.dailyTarget} size={200} done={targetMet}>
+<section class="hero" aria-label="Today's progress">
+  <ProgressRing value={stats.doneToday} max={stats.dailyTarget} done={targetMet} label={ringLabel}>
     <span class="big num">{formatNumber(stats.doneToday)}</span>
-    <span class="muted small-text">
+    <span class="sub">
       {#if stats.todayIsRest}
         rest day
       {:else if stats.dailyTarget > 0}
-        of {formatNumber(stats.dailyTarget)}
+        of {formatNumber(stats.dailyTarget)}{targetMet ? ' · target hit' : ''}
       {:else}
         pushups today
       {/if}
@@ -82,11 +90,6 @@
   </p>
 </section>
 
-<section class="card" aria-label="Add pushups">
-  <h2>Add a session</h2>
-  <QuickAdd onadd={add} />
-</section>
-
 <section class="card" aria-label="Goal">
   <div class="goal-head">
     <h2>{formatPeriod(store.period)} goal</h2>
@@ -99,6 +102,7 @@
   <div
     class="bar"
     role="progressbar"
+    aria-label="Pushups toward the goal"
     aria-valuemin="0"
     aria-valuemax={stats.goal}
     aria-valuenow={stats.total}
@@ -110,23 +114,24 @@
       title="Where the plan says you should be"
     ></div>
   </div>
-  <PrognosisText prognosis={store.prognosis} goal={stats.goal} />
+  <p class="muted small-text">Marker shows where the plan says you should be.</p>
 </section>
 
-<section class="card" aria-label="Today's sessions">
-  <h2>Today's sessions</h2>
-  <SessionList
-    sessions={todaySessions}
-    empty="No sessions yet. Tap a button above after your first set."
-  />
-</section>
+<div class="dock-space"></div>
 
 {#if undo}
   <div class="toast" role="status">
-    <span>Added {undo.count}</span>
-    <button onclick={undoAdd}>Undo</button>
+    <span>
+      Added {undo.count} · {todaySessions.length}
+      {todaySessions.length === 1 ? 'session' : 'sessions'} today
+    </span>
+    <button onclick={undoAdd} onfocus={() => clearTimeout(undoTimer)} onblur={startUndoTimer}>
+      Undo
+    </button>
   </div>
 {/if}
+
+<QuickAdd onadd={add} />
 
 <style>
   header {
@@ -149,19 +154,30 @@
   }
 
   .hero {
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
     text-align: center;
   }
 
   .big {
-    font-size: 2.6rem;
+    font-size: var(--t-hero);
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1;
   }
 
+  .sub {
+    font-size: var(--t-body);
+    color: var(--mut);
+  }
+
   .hero-note {
-    font-size: 0.95rem;
+    font-size: 1.125rem;
+  }
+
+  .dock-space {
+    height: var(--dock-h);
   }
 
   .goal-head {
@@ -183,15 +199,15 @@
   .bar {
     position: relative;
     height: 12px;
-    border-radius: 999px;
-    background: var(--surface-2);
+    border-radius: var(--r-pill);
+    background: var(--line);
   }
 
   .fill {
     height: 100%;
     border-radius: inherit;
-    background: var(--accent);
-    transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    background: var(--acc);
+    transition: width var(--dur-ring) var(--ease);
   }
 
   .marker {
@@ -199,33 +215,41 @@
     top: -4px;
     bottom: -4px;
     width: 2px;
-    background: var(--text);
+    background: var(--ink);
     opacity: 0.55;
     border-radius: 1px;
   }
 
   .toast {
     position: fixed;
-    left: 50%;
-    bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
-    transform: translateX(-50%);
+    inset: auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--dock-h) + var(--s3)) 0;
     z-index: 20;
+    width: calc(100% - 2 * var(--s4));
+    max-width: calc(var(--content-w) - 2 * var(--s4));
+    margin-inline: auto;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 0.6rem 0.6rem 1rem;
-    border-radius: 999px;
-    background: var(--text);
+    justify-content: space-between;
+    gap: var(--s4);
+    padding: var(--s3) var(--s3) var(--s3) var(--s5);
+    border-radius: var(--r-pill);
+    background: var(--ink);
     color: var(--bg);
-    box-shadow: var(--shadow);
     font-weight: 600;
   }
 
   .toast button {
-    padding: 0.35rem 0.9rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-contrast);
+    min-height: var(--tap);
+    padding: 0 var(--s4);
+    border-radius: var(--r-pill);
+    color: inherit;
     font-weight: 700;
+    text-decoration: underline;
+  }
+
+  .toast button:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 0 0 4px var(--bg);
   }
 </style>

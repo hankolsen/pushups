@@ -1,0 +1,37 @@
+/* Pushups redesign tokens. Merge into src/app.css. */
+:root {
+  /* colour, light */
+  --bg: #F3F4F8;  --card: #FFFFFF;  --ink: #12151C;  --mut: #586175;  --line: #DDE1EA;
+  --acc: #E2501A; --acc-on: #FFFFFF; --acc-text: #B93B0B; --soft: #FDEBE3;
+  --good: #12754A; --warn: #8A5A00; --bad: #B42318; --blue: #2F5DA8;
+  --scrim: rgba(10, 12, 18, .55);
+  /* type (ui-rounded, no web fonts) */
+  --font: ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --t-hero: 68px; --t-title: 30px; --t-h2: 24px; --t-num: 24px; --t-body: 16px; --t-small: 14px; --t-label: 12px;
+  --label-track: .08em;
+  /* space (4px base) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  /* radii */
+  --r-card: 20px; --r-btn: 14px; --r-quick: 18px; --r-sheet: 28px; --r-pill: 99px;
+  /* shadows */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .06);
+  --shadow-dock: 0 -6px 20px rgba(0, 0, 0, .08);
+  /* sizing */
+  --tap: 44px; --tabbar: 76px; --quick-h: 72px;
+  /* motion */
+  --ease: cubic-bezier(.2, .8, .2, 1); --dur-fast: 80ms; --dur: 240ms; --dur-ring: 600ms;
+  /* focus */
+  --focus: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E1015; --card: #171A22; --ink: #F2F4F8; --mut: #A3ACBF; --line: #2A2F3B;
+    --acc: #FF6A33; --acc-on: #1A0B04; --acc-text: #FF8F66; --soft: #3A2118;
+    --good: #4ADE9A; --warn: #FFC24D; --bad: #FF8A98; --blue: #8FB4FF;
+    --shadow-card: none; --shadow-dock: 0 -6px 20px rgba(0, 0, 0, .4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-ring: 0ms; }
+}
+:focus-visible { outline: none; box-shadow: var(--focus); }

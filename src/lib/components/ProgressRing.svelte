@@ -4,9 +4,10 @@
   let {
     value,
     max,
-    size = 200,
-    stroke = 16,
+    size = 240,
+    stroke = 20,
     done = false,
+    label,
     children,
   }: {
     value: number;
@@ -14,6 +15,8 @@
     size?: number;
     stroke?: number;
     done?: boolean;
+    /** Spoken in place of the ring's contents. */
+    label?: string;
     children?: Snippet;
   } = $props();
 
@@ -22,9 +25,21 @@
   const fraction = $derived(max > 0 ? Math.min(1, value / max) : value > 0 ? 1 : 0);
 </script>
 
-<div class="ring" style:width="{size}px" style:height="{size}px">
+<div
+  class="ring"
+  role="img"
+  aria-label={label ?? `${value} of ${max}${done ? ', target hit' : ''}`}
+  style:width="{size}px"
+  style:height="{size}px"
+>
   <svg width={size} height={size} viewBox="0 0 {size} {size}" aria-hidden="true">
-    <circle class="track" cx={size / 2} cy={size / 2} r={radius} stroke-width={stroke} />
+    <circle
+      class={['track', { empty: value === 0 }]}
+      cx={size / 2}
+      cy={size / 2}
+      r={radius}
+      stroke-width={stroke}
+    />
     <circle
       class={['bar', { done }]}
       cx={size / 2}
@@ -35,6 +50,12 @@
       stroke-dashoffset={circumference * (1 - fraction)}
       transform="rotate(-90 {size / 2} {size / 2})"
     />
+    {#if done}
+      <g transform="translate({size * 0.85} {size * 0.15}) scale({size / 240})">
+        <circle class="badge" r="20" />
+        <path class="tick" d="M-9 0l6 6 12-13" />
+      </g>
+    {/if}
   </svg>
   <div class="center">{@render children?.()}</div>
 </div>
@@ -42,6 +63,7 @@
 <style>
   .ring {
     position: relative;
+    margin-inline: auto;
   }
 
   svg {
@@ -53,19 +75,36 @@
   }
 
   .track {
-    stroke: var(--surface-2);
+    stroke: var(--line);
+  }
+
+  .track.empty {
+    stroke-dasharray: 6 8;
   }
 
   .bar {
-    stroke: var(--accent);
+    stroke: var(--acc);
     stroke-linecap: round;
     transition:
-      stroke-dashoffset 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-      stroke 0.3s;
+      stroke-dashoffset var(--dur-ring) var(--ease),
+      stroke var(--dur);
   }
 
   .bar.done {
     stroke: var(--good);
+  }
+
+  .badge {
+    fill: var(--good);
+    stroke: none;
+  }
+
+  .tick {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .center {
