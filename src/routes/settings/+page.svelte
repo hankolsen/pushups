@@ -340,8 +340,8 @@
     {/if}
   </div>
   <p class="muted small-text note">
-    <strong>{syncLabel}</strong>. Data lives on this device and syncs end-to-end encrypted. Nothing
-    is tracked.
+    <strong class="sync-label">{syncLabel}</strong>
+    Data lives on this device and syncs end-to-end encrypted. Nothing is tracked.
   </p>
 </section>
 
@@ -504,6 +504,10 @@
 
   .note {
     padding-inline: var(--s1);
+  }
+
+  .sync-label {
+    display: block;
   }
 
   .list {

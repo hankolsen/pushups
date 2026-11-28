@@ -5,6 +5,7 @@
   import { updated } from '$app/state';
   import type { LayoutProps } from './$types';
   import AppGate from '#lib/components/AppGate.svelte';
+  import Splash from '#lib/components/Splash.svelte';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
   import { pwa } from '#lib/pwa.svelte.js';
 
@@ -26,7 +27,7 @@
 {/if}
 
 {#await appPromise}
-  <p class="splash">Opening…</p>
+  <Splash />
 {:then app}
   <AppGate {app}>
     {@render children()}

@@ -3,6 +3,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { App } from '#lib/evolu.js';
   import NoAccount from './NoAccount.svelte';
+  import Splash from './Splash.svelte';
   import Shell from './Shell.svelte';
 
   const props: { app: App; children: Snippet } = $props();
@@ -21,14 +22,5 @@
 {:else if appState.state.type === 'None'}
   <NoAccount {app} />
 {:else}
-  <p class="opening">Opening…</p>
+  <Splash />
 {/if}
-
-<style>
-  .opening {
-    min-height: 100dvh;
-    display: grid;
-    place-content: center;
-    color: var(--muted);
-  }
-</style>
