@@ -27,7 +27,7 @@
         Your tracker is set to <strong>{formatPeriod(store.period)}</strong>. That period is over.
         Start {formatPeriod(next)}?
       </p>
-      <button class="btn primary small" onclick={startNext}>Start next</button>
+      <button class="btn primary" onclick={startNext}>Start next</button>
     {:else}
       <p>
         Your tracker is set to <strong>{store.settings.year}</strong>.
@@ -35,7 +35,7 @@
           ? `That year is over. Start ${currentYear}?`
           : `Switch to ${currentYear}?`}
       </p>
-      <button class="btn primary small" onclick={startNext}>Start {currentYear}</button>
+      <button class="btn primary" onclick={startNext}>Start {currentYear}</button>
     {/if}
   </div>
 {/if}
@@ -47,8 +47,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
-    border-radius: var(--radius);
-    background: var(--accent-soft);
+    border-radius: var(--r-card);
+    background: var(--soft);
     font-size: 0.9rem;
   }
 </style>

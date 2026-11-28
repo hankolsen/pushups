@@ -49,34 +49,41 @@
 <style>
   .update {
     position: fixed;
-    left: 50%;
-    bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
-    transform: translateX(-50%);
+    inset: auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom) + var(--s3)) 0;
     z-index: 30;
+    width: calc(100% - 2 * var(--s4));
+    max-width: calc(var(--content-w) - 2 * var(--s4));
+    margin-inline: auto;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 0.6rem 0.6rem 1rem;
-    border-radius: 999px;
-    background: var(--text);
+    justify-content: space-between;
+    gap: var(--s4);
+    padding: var(--s3) var(--s3) var(--s3) var(--s5);
+    border-radius: var(--r-pill);
+    background: var(--ink);
     color: var(--bg);
-    box-shadow: var(--shadow);
     font-weight: 600;
-    white-space: nowrap;
   }
 
   .update button {
-    padding: 0.35rem 0.9rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-contrast);
+    min-height: var(--tap);
+    padding: 0 var(--s4);
+    border-radius: var(--r-pill);
+    color: inherit;
     font-weight: 700;
+    text-decoration: underline;
+  }
+
+  .update button:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 0 0 4px var(--bg);
   }
 
   .evolu-error {
     margin: 0;
     padding: 0.75rem 1rem;
-    background: color-mix(in srgb, var(--bad) 18%, var(--surface));
+    background: color-mix(in srgb, var(--bad) 18%, var(--card));
     color: var(--bad);
     font-size: 0.9rem;
   }
@@ -87,6 +94,6 @@
     place-content: center;
     justify-items: center;
     gap: 1rem;
-    color: var(--muted);
+    color: var(--mut);
   }
 </style>

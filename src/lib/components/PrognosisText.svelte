@@ -56,7 +56,7 @@
   }
 
   .detail {
-    color: var(--muted);
+    color: var(--mut);
     font-size: var(--t-body);
   }
 

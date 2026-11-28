@@ -62,6 +62,10 @@
   );
   const todayPoint = $derived(past.at(-1));
   const showToday = $derived(todayPoint !== undefined && todayPoint.date === today);
+  // Below the dot when behind, unless that would run into the axis labels.
+  const labelBelow = $derived(
+    delta < 0 && todayPoint !== undefined && y(todayPoint.cumulative) + 24 < margin.top + innerH,
+  );
   const labelRight = $derived(todayPoint !== undefined && x(todayPoint.date) > W * 0.6);
   const period = $derived(formatPeriod({ start: first, end: days.at(-1)!.date }));
   const summary = $derived(
@@ -105,7 +109,7 @@
       <text
         class={['gap-label', delta < 0 ? 'behind' : 'ahead']}
         x={x(todayPoint.date) + (labelRight ? -8 : 12)}
-        y={y(todayPoint.cumulative) + (delta < 0 ? 24 : -14)}
+        y={y(todayPoint.cumulative) + (labelBelow ? 24 : -14)}
         text-anchor={labelRight ? 'end' : 'start'}
       >
         {formatSigned(delta)} vs plan
@@ -191,6 +195,10 @@
   .gap-label {
     font-size: 13px;
     font-weight: 700;
+    /* A card-coloured halo keeps it readable when it sits over the shaded gap. */
+    stroke: var(--card);
+    stroke-width: 3px;
+    paint-order: stroke;
   }
 
   .gap-label.behind {
