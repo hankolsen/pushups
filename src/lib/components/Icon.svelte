@@ -13,6 +13,8 @@
     | 'x'
     | 'lock'
     | 'moon'
+    | 'offline'
+    | 'warning'
     | 'chevron-right';
 
   let { name, size = 24 }: { name: Name; size?: number } = $props();
@@ -35,6 +37,8 @@
     lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3',
     'chevron-right': 'm9 6 6 6-6 6',
     moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z',
+    offline: 'M3 3l18 18M9 5a6 6 0 0 1 9 3 4 4 0 0 1 3 5M5 9a5 5 0 0 0-1 9h11',
+    warning: 'M12 3l10 18H2ZM12 10v5M12 18h.01',
   };
 </script>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { toDateString } from '#lib/domain/dates.js';
+  import { PUSHUP_PRESETS } from '#lib/domain/presets.js';
   import { formatDateLong, formatNumber, formatPeriod } from '#lib/format.js';
   import { getStore } from '#lib/store.svelte.js';
   import ProgressRing from '#lib/components/ProgressRing.svelte';
@@ -13,6 +14,10 @@
 
   const todaySessions = $derived(store.sessions.filter((session) => session.date === store.today));
   const targetMet = $derived(stats.dailyTarget > 0 && stats.doneToday >= stats.dailyTarget);
+  // Nothing has ever been logged: say where to start instead of how many are left.
+  const firstLaunch = $derived(
+    store.sessions.length === 0 && stats.phase === 'running' && !stats.todayIsRest,
+  );
   const ringLabel = $derived(
     stats.dailyTarget > 0
       ? `${stats.doneToday} of ${stats.dailyTarget} pushups today${targetMet ? ', target hit' : ''}`
@@ -73,6 +78,13 @@
       {stats.phase === 'upcoming' ? "This year hasn't started." : 'This year is over.'}
     {:else if stats.status === 'complete'}
       Goal reached. Everything from here is bonus.
+    {:else if firstLaunch}
+      <span class="first-title">Your first set starts here</span>
+      <span class="muted">
+        Tap +{PUSHUP_PRESETS[0]} below after your first set. Today's target is {formatNumber(
+          stats.dailyTarget,
+        )}.
+      </span>
     {:else if stats.todayIsRest}
       Rest day. Anything you do still counts.
     {:else if targetMet}
@@ -158,6 +170,12 @@
 
   .hero-note {
     font-size: 1.125rem;
+  }
+
+  .first-title {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
   }
 
   .dock-space {

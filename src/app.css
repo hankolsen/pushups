@@ -190,6 +190,7 @@ button {
   background: var(--surface-2);
   border: 1px solid var(--border);
   font-weight: 600;
+  text-decoration: none;
 }
 
 .btn:active {

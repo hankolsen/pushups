@@ -3,6 +3,7 @@
   import type { App, AppEvolu } from '#lib/evolu.js';
   import { GroupsStore, setGroups } from '#lib/groups.svelte.js';
   import { PushupStore, setStore } from '#lib/store.svelte.js';
+  import Onboarding from './Onboarding.svelte';
   import SyncStatus from './SyncStatus.svelte';
   import TabBar from './TabBar.svelte';
 
@@ -28,13 +29,13 @@
   });
 </script>
 
-<SyncStatus evolu={store.evolu} />
-
 <div class="page">
+  <SyncStatus evolu={store.evolu} />
   {#await Promise.all([store.loaded, groups.loaded])}
     <p class="status">Loading…</p>
   {:then}
     {@render props.children()}
+    <Onboarding />
   {:catch}
     <p class="status" role="alert">
       Your data couldn't load. See the console for details, or restore from the Settings tab on

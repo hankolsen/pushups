@@ -15,6 +15,7 @@
   } from '#lib/format.js';
   import { getGroups } from '#lib/groups.svelte.js';
   import { pwa } from '#lib/pwa.svelte.js';
+  import { onboarding } from '#lib/onboarding.svelte.js';
   import { getStore } from '#lib/store.svelte.js';
   import GoalEditor from '#lib/components/GoalEditor.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -207,6 +208,7 @@
     await groups.retractAll();
     const result = await resetAllData(store.app);
     if (result.ok) {
+      onboarding.reset();
       await goto(resolve('/'));
     } else {
       resetting = false;
@@ -425,6 +427,16 @@
     </div>
   </section>
 {/if}
+
+<section class="group" aria-labelledby="intro-heading">
+  <h2 id="intro-heading">About</h2>
+  <div class="card list">
+    <button type="button" class="row-link" onclick={() => onboarding.show()}>
+      <span>Show the intro</span>
+      <span class="value"><Icon name="chevron-right" size={20} /></span>
+    </button>
+  </div>
+</section>
 
 <section class="card danger-zone" aria-labelledby="danger-heading">
   <h2 id="danger-heading" class="danger-title">Danger zone</h2>
