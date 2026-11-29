@@ -2,12 +2,12 @@
   import { asset } from '$app/paths';
 </script>
 
-<div class="splash" aria-busy="true">
+<main class="splash" aria-busy="true">
   <img src={asset('icon.svg')} width="112" height="112" alt="" />
   <h1>Pushups</h1>
   <p>Local-first. Nothing tracked.</p>
   <p class="sr-only" role="status">Opening…</p>
-</div>
+</main>
 
 <style>
   /* Always dark, like the manifest's background_color, whatever the theme. */

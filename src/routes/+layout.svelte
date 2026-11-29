@@ -35,10 +35,10 @@
     {@render children()}
   </AppGate>
 {:catch}
-  <div class="splash">
+  <main class="splash">
     <p>The app couldn't start. See the console for details.</p>
     <button class="btn primary" onclick={() => location.reload()}>Reload</button>
-  </div>
+  </main>
 {/await}
 
 {#if updated.current}

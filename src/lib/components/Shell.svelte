@@ -39,7 +39,7 @@
   });
 </script>
 
-<div class="page">
+<main class="page">
   <SyncStatus evolu={store.evolu} />
   {#await Promise.all([store.loaded, groups.loaded])}
     <p class="status">Loading…</p>
@@ -53,7 +53,7 @@
       another device.
     </p>
   {/await}
-</div>
+</main>
 
 <TabBar />
 
