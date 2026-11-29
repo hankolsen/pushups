@@ -25,6 +25,7 @@ import {
 } from '@evolu/common';
 import { evoluSvelteDeps } from '@evolu/svelte';
 import { createRun } from '@evolu/web';
+import { captureException } from '@sentry/svelte';
 import { RELAY_URL } from '$app/env/public';
 import { DEFAULT_GOAL } from './domain/stats';
 import type { DateString } from './domain/dates';
@@ -216,6 +217,7 @@ export const appPromise = run.orThrow(
 
 appPromise.catch((error: unknown) => {
   console.error('The app failed to start:', error);
+  captureException(error);
 });
 
 export const evoluErrorToMessage = (error: EvoluError): string => {

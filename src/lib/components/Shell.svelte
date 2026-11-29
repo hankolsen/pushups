@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { captureException } from '@sentry/svelte';
   import { untrack, type Snippet } from 'svelte';
   import { celebration } from '#lib/celebration.svelte.js';
   import type { App, AppEvolu } from '#lib/evolu.js';
@@ -35,6 +36,7 @@
   $effect(() => {
     Promise.all([store.loaded, groups.loaded]).catch((error: unknown) => {
       console.error("The account's data failed to load:", error);
+      captureException(error);
     });
   });
 </script>

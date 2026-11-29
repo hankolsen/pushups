@@ -53,6 +53,14 @@ Unknown routes fall back to `index.html` (`not_found_handling: single-page-appli
 Cloudflare's Git integration instead, set the build command to `pnpm build` and the deploy command to
 `npx wrangler deploy`. `RELAY_URL` is inlined at build time, so set it as a build variable there too.
 
+## Error reports
+
+Errors are reported to Sentry when `SENTRY_DSN` is set (inlined at build time, like `RELAY_URL`). Set it as a
+build variable for the production deploy. Without it nothing is sent.
+
+Only the error and its stack trace are sent: no IP address, no replay, no breadcrumbs, and URLs are
+sent without their `#` fragment, which holds group invite keys.
+
 ## Sync
 
 Evolu is multi-device through a **recovery phrase** instead of an account: _Settings → Show recovery phrase_

@@ -1,6 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import { storeState } from '@evolu/svelte';
+  import { captureException } from '@sentry/svelte';
   import { onMount } from 'svelte';
   import { updated } from '$app/state';
   import type { LayoutProps } from './$types';
@@ -17,6 +18,11 @@
   onMount(() => {
     void pwa.keepData();
     return trackKeyboard();
+  });
+
+  // The other Evolu errors mean another tab or an old version, not a bug.
+  $effect(() => {
+    if (error.current?.type === 'UnknownError') captureException(error.current);
   });
 </script>
 
