@@ -8,6 +8,7 @@
   import AppGate from '#lib/components/AppGate.svelte';
   import Splash from '#lib/components/Splash.svelte';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
+  import { missingEvoluCapabilities, unknownErrorToError } from '#lib/evolu-errors.js';
   import { trackKeyboard } from '#lib/keyboard.js';
   import { pwa } from '#lib/pwa.svelte.js';
 
@@ -20,9 +21,21 @@
     return trackKeyboard();
   });
 
+  // Browsers such as some in-app WebViews lack what Evolu's local database needs.
+  const missingCapabilities = missingEvoluCapabilities();
+
   // The other Evolu errors mean another tab or an old version, not a bug.
+  // Evolu errors are plain objects, so report a real Error with the original attached.
   $effect(() => {
-    if (error.current?.type === 'UnknownError') captureException(error.current);
+    const current = error.current;
+    if (current?.type !== 'UnknownError') return;
+    captureException(unknownErrorToError(current), {
+      tags: {
+        'evolu.error_type': current.type,
+        'evolu.missing_capabilities': missingCapabilities.join(',') || 'none',
+      },
+      extra: { evoluError: current, missingCapabilities },
+    });
   });
 </script>
 
@@ -31,7 +44,13 @@
 </svelte:head>
 
 {#if error.current}
-  <p class="evolu-error" role="alert">{evoluErrorToMessage(error.current)}</p>
+  <p class="evolu-error" role="alert">
+    {#if missingCapabilities.length > 0}
+      This browser can't store your data. Open this page in Safari or another full browser.
+    {:else}
+      {evoluErrorToMessage(error.current)}
+    {/if}
+  </p>
 {/if}
 
 {#await appPromise}
