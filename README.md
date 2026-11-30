@@ -58,6 +58,11 @@ Cloudflare's Git integration instead, set the build command to `pnpm build` and 
 Errors are reported to Sentry when `SENTRY_DSN` is set (inlined at build time, like `RELAY_URL`). Set it as a
 build variable for the production deploy. Without it nothing is sent.
 
+Also set `SENTRY_AUTH_TOKEN` (an [organization token](https://docs.sentry.io/account/auth-tokens/), kept
+secret) at build time. It creates a Sentry release named after the commit (`WORKERS_CI_COMMIT_SHA` on
+Cloudflare, otherwise `git rev-parse HEAD`) and uploads source maps, which are then deleted from the build.
+Without the token no release is created and no source maps are built.
+
 Only the error and its stack trace are sent: no IP address, no replay, no breadcrumbs, and URLs are
 sent without their `#` fragment, which holds group invite keys.
 
