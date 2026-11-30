@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { onboarding } from '#lib/onboarding.svelte.js';
+  import { pwa } from '#lib/pwa.svelte.js';
   import ProgressRing from './ProgressRing.svelte';
 
-  const panels = [
+  const basePanels = [
     {
       title: 'Log a set in two taps',
       text: "Pushups tracks your pushups toward a yearly goal and tells you if you're on pace. Everything works offline and lives on this device. No account, no tracking.",
@@ -17,6 +18,13 @@
       text: "Create a group and send an invite link to compare daily totals on a toplist. Anyone with the link can join, see everyone's daily totals and change them. Members can't be removed, so only share it with people you trust.",
     },
   ];
+
+  // Last, so the art below can key off its index. Skipped once the app is installed.
+  const installPanel = {
+    title: 'Keep it on your home screen',
+    text: 'Install Pushups to open it like any other app, even offline. Settings has the steps for your browser.',
+  };
+  const panels = $derived(pwa.installed ? basePanels : [...basePanels, installPanel]);
 
   const panel = $derived(panels[onboarding.step]);
   const last = $derived(onboarding.step === panels.length - 1);
@@ -69,12 +77,18 @@
                 {/each}
               {/each}
             </svg>
-          {:else}
+          {:else if onboarding.step === 2}
             <svg width="180" height="150" viewBox="0 0 180 150">
               <path d="M90 32 35 112h110Z" class="links" />
               <circle cx="90" cy="32" r="26" class="node" />
               <circle cx="35" cy="112" r="26" class="node" />
               <circle cx="145" cy="112" r="26" class="node" />
+            </svg>
+          {:else}
+            <svg width="180" height="150" viewBox="0 0 180 150">
+              <rect x="55" y="5" width="70" height="140" rx="16" class="card" />
+              <circle cx="90" cy="75" r="22" class="node" />
+              <path d="M90 65v20M80 75h20" class="links plus" />
             </svg>
           {/if}
         </div>
@@ -231,6 +245,11 @@
     stroke: var(--line);
     stroke-width: 4;
     stroke-linejoin: round;
+  }
+
+  .plus {
+    stroke: var(--acc);
+    stroke-linecap: round;
   }
 
   .node {

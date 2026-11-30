@@ -19,7 +19,6 @@ class Pwa {
 
   // Only Chromium fires an install event. Safari on iOS has to be walked through the share sheet.
   canPrompt = $derived(this.#prompt !== null);
-  canInstall = $derived(!this.installed && (this.canPrompt || this.ios));
 
   constructor() {
     if (typeof window === 'undefined') return;

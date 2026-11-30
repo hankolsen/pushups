@@ -418,7 +418,7 @@
   </div>
 </section>
 
-{#if pwa.canInstall}
+{#if !pwa.installed}
   <section class="group" aria-labelledby="install-heading">
     <h2 id="install-heading">Install</h2>
     <div class="card">
@@ -427,9 +427,14 @@
           Add Pushups to your home screen or desktop. It opens in its own window and works offline.
         </p>
         <button class="btn primary" onclick={() => pwa.install()}>Install app</button>
-      {:else}
+      {:else if pwa.ios}
         <p class="muted small-text">
           To install Pushups, tap the Share button in your browser, then choose Add to Home Screen.
+          It opens in its own window and works offline.
+        </p>
+      {:else}
+        <p class="muted small-text">
+          To install Pushups, open your browser's menu and choose Install app or Add to Home Screen.
           It opens in its own window and works offline.
         </p>
       {/if}
