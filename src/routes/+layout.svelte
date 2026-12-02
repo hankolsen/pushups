@@ -3,6 +3,7 @@
   import { storeState } from '@evolu/svelte';
   import { captureException } from '@sentry/svelte';
   import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
   import { updated } from '$app/state';
   import type { LayoutProps } from './$types';
   import AppGate from '#lib/components/AppGate.svelte';
@@ -11,6 +12,7 @@
   import { missingEvoluCapabilities, unknownErrorToError } from '#lib/evolu-errors.js';
   import { trackKeyboard } from '#lib/keyboard.js';
   import { pwa } from '#lib/pwa.svelte.js';
+  import { registerServiceWorker } from '#lib/service-worker-registration.js';
 
   let { children }: LayoutProps = $props();
 
@@ -18,7 +20,17 @@
 
   onMount(() => {
     void pwa.keepData();
-    return trackKeyboard();
+
+    // Like SvelteKit's own registration, wait for the page to load so it doesn't compete with it.
+    const register = () => void registerServiceWorker(`${resolve('/')}service-worker.js`);
+    if (document.readyState === 'complete') register();
+    else addEventListener('load', register, { once: true });
+
+    const untrackKeyboard = trackKeyboard();
+    return () => {
+      removeEventListener('load', register);
+      untrackKeyboard();
+    };
   });
 
   // Browsers such as some in-app WebViews lack what Evolu's local database needs.
