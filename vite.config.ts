@@ -24,6 +24,9 @@ export default defineConfig({
 
       version: { name: release },
 
+      // Registered from the root layout instead, so a failed registration is caught and reported.
+      serviceWorker: { register: false },
+
       // Client-only SPA: Evolu runs SQLite in the browser, so nothing is prerendered.
       adapter: adapter({ fallback: 'index.html' }),
     }),
