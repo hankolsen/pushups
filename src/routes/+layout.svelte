@@ -9,7 +9,11 @@
   import AppGate from '#lib/components/AppGate.svelte';
   import Splash from '#lib/components/Splash.svelte';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
-  import { missingEvoluCapabilities, unknownErrorToError } from '#lib/evolu-errors.js';
+  import {
+    missingEvoluCapabilities,
+    unknownErrorNames,
+    unknownErrorToError,
+  } from '#lib/evolu-errors.js';
   import { trackKeyboard } from '#lib/keyboard.js';
   import { pwa } from '#lib/pwa.svelte.js';
   import { registerServiceWorker } from '#lib/service-worker-registration.js';
@@ -41,9 +45,12 @@
   $effect(() => {
     const current = error.current;
     if (current?.type !== 'UnknownError') return;
+    const names = unknownErrorNames(current);
     captureException(unknownErrorToError(current), {
       tags: {
         'evolu.error_type': current.type,
+        'evolu.error_name': names.name,
+        'evolu.inner_error_name': names.innerName,
         'evolu.missing_capabilities': missingCapabilities.join(',') || 'none',
       },
       extra: { evoluError: current, missingCapabilities },
