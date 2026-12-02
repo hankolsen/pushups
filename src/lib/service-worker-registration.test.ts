@@ -51,4 +51,37 @@ describe('registerServiceWorker', () => {
       extra: { scriptUrl: '/service-worker.js' },
     });
   });
+  const WEBVIEW_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+  const SAFARI_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+  const loadFailed = () =>
+    new TypeError('Script https://pushups.win/service-worker.js load failed');
+
+  it('reports load failures in iOS in-app WebViews as warnings', async () => {
+    const report = vi.fn();
+    const error = loadFailed();
+    await expect(
+      registerServiceWorker('/service-worker.js', containerRejecting(error), report, WEBVIEW_UA),
+    ).resolves.toBe(undefined);
+    expect(report).toHaveBeenCalledWith(error, {
+      level: 'warning',
+      tags: {
+        'service_worker.registration': 'failed',
+        'service_worker.environment': 'in-app-webview',
+      },
+      fingerprint: ['service-worker-registration', 'in-app-webview'],
+      extra: { scriptUrl: '/service-worker.js', userAgent: WEBVIEW_UA },
+    });
+  });
+
+  it('still reports load failures in Safari as errors', async () => {
+    const report = vi.fn();
+    const error = loadFailed();
+    await registerServiceWorker('/service-worker.js', containerRejecting(error), report, SAFARI_UA);
+    expect(report).toHaveBeenCalledWith(error, {
+      tags: { 'service_worker.registration': 'failed' },
+      extra: { scriptUrl: '/service-worker.js' },
+    });
+  });
 });
