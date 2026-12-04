@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { missingEvoluCapabilities, unknownErrorNames, unknownErrorToError } from './evolu-errors';
+import {
+  isSqliteWasmLoadFailure,
+  missingEvoluCapabilities,
+  startupFailureToError,
+  unknownErrorNames,
+  unknownErrorToError,
+} from './evolu-errors';
 
 describe('unknownErrorToError', () => {
   it('keeps an Error payload as message and cause', () => {
@@ -89,5 +95,51 @@ describe('missingEvoluCapabilities', () => {
       'OPFS',
       'WebLocks',
     ]);
+  });
+});
+
+describe('isSqliteWasmLoadFailure', () => {
+  const compileError = { type: 'SqliteWasmCompileError', cause: new TypeError('Load failed') };
+
+  it('finds the wasm failure inside getOrThrow and UnknownError wrappers', () => {
+    expect(isSqliteWasmLoadFailure(compileError)).toBe(true);
+    const thrown = new Error('SqliteWasmCompileError', { cause: compileError });
+    const unknown = { type: 'UnknownError', error: thrown };
+    expect(isSqliteWasmLoadFailure(new Error('getOrThrow', { cause: unknown }))).toBe(true);
+  });
+
+  it('is false for other failures', () => {
+    expect(
+      isSqliteWasmLoadFailure(new Error('getOrThrow', { cause: { type: 'DatabaseHeldError' } })),
+    ).toBe(false);
+    expect(isSqliteWasmLoadFailure(new Error('boom'))).toBe(false);
+    expect(isSqliteWasmLoadFailure('SqliteWasmCompileError')).toBe(false);
+    expect(isSqliteWasmLoadFailure(undefined)).toBe(false);
+  });
+
+  it("doesn't loop on cycles", () => {
+    const cyclic: { cause?: unknown } = {};
+    cyclic.cause = cyclic;
+    expect(isSqliteWasmLoadFailure(cyclic)).toBe(false);
+  });
+});
+
+describe('startupFailureToError', () => {
+  it("describes the failure hidden in Evolu's getOrThrow wrapper", () => {
+    const original = new Error('getOrThrow', {
+      cause: {
+        type: 'UnknownError',
+        error: new Error('SqliteWasmCompileError', { cause: new TypeError('Load failed') }),
+      },
+    });
+    const got = startupFailureToError(original);
+    expect(got.name).toBe('EvoluStartupError');
+    expect(got.message).toBe('Evolu failed to start: SqliteWasmCompileError (cause: Load failed)');
+    expect(got.cause).toBe(original);
+  });
+
+  it('describes other values too', () => {
+    expect(startupFailureToError(new Error('boom')).message).toBe('Evolu failed to start: boom');
+    expect(startupFailureToError(undefined).message).toBe('Evolu failed to start: no details');
   });
 });
