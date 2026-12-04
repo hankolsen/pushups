@@ -8,6 +8,7 @@
   import type { LayoutProps } from './$types';
   import AppGate from '#lib/components/AppGate.svelte';
   import Splash from '#lib/components/Splash.svelte';
+  import { CHUNK_RELOAD_KEY } from '#lib/chunk-reload.js';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
   import {
     isSqliteWasmLoadFailure,
@@ -39,7 +40,11 @@
     // the failed load until the page reloads. Reload once, when back online.
     let reloadWhenOnline: (() => void) | undefined;
     appPromise.then(
-      () => sessionStorage.removeItem(STARTUP_RELOAD_KEY),
+      () => {
+        sessionStorage.removeItem(STARTUP_RELOAD_KEY);
+        // Started fine, so a later failed chunk load (e.g. after the next deploy) may reload again.
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      },
       (startupError: unknown) => {
         if (!isSqliteWasmLoadFailure(startupError)) return;
         if (sessionStorage.getItem(STARTUP_RELOAD_KEY)) return;
