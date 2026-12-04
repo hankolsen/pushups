@@ -74,8 +74,9 @@
         'evolu.error_name': names.name,
         'evolu.inner_error_name': names.innerName,
         'evolu.missing_capabilities': missingCapabilities.join(',') || 'none',
+        'evolu.startup_failure': isSqliteWasmLoadFailure(current) ? 'sqlite_wasm_load' : 'other',
       },
-      extra: { evoluError: current, missingCapabilities },
+      extra: { evoluError: current, missingCapabilities, online: navigator.onLine },
     });
   });
 </script>
