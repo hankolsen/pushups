@@ -4,7 +4,12 @@
 import { self } from '$app/service-worker';
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
-import { precacheAssets, respondWithAsset } from '../lib/asset-cache';
+import {
+  fillFromOlderCaches,
+  isWasmAsset,
+  precacheAssets,
+  respondWithAsset,
+} from '../lib/asset-cache';
 
 const CACHE = `pushups-${version}`;
 
@@ -29,9 +34,21 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE);
       // One failed download mustn't abort the install and leave the SQLite wasm uncached.
       const failed = await precacheAssets(cache, ASSETS);
-      if (failed.length > 0) console.warn('Assets not precached, caching on first use:', failed);
+      // Activating deletes older versions' caches, so copy what they have first.
+      const missing = await fillFromOlderCaches(cache, failed, (pathname) =>
+        caches.match(pathname),
+      );
+      const copied = failed.filter((pathname) => !missing.includes(pathname));
+      if (copied.length > 0) console.warn('Assets copied from an older cache:', copied);
+      if (missing.length > 0) console.warn('Assets not precached, caching on first use:', missing);
       const shell = await fetch(SHELL);
       if (shell.ok && !shell.redirected) await cache.put(SHELL, shell);
+      // Without the SQLite wasm, taking over now would delete the only cached copies the
+      // app can start from. Wait instead, until every tab of the old version is closed.
+      if (missing.some(isWasmAsset)) {
+        console.warn('SQLite wasm not cached, waiting to activate:', missing.filter(isWasmAsset));
+        return;
+      }
       await self.skipWaiting();
     })(),
   );
