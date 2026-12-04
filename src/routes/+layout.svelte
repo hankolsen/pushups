@@ -10,6 +10,7 @@
   import Splash from '#lib/components/Splash.svelte';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
   import {
+    isSqliteWasmLoadFailure,
     missingEvoluCapabilities,
     unknownErrorNames,
     unknownErrorToError,
@@ -22,6 +23,8 @@
 
   const error = storeState(evoluError);
 
+  const STARTUP_RELOAD_KEY = 'pushups:startup-reload';
+
   onMount(() => {
     void pwa.keepData();
 
@@ -31,8 +34,27 @@
     else addEventListener('load', register, { once: true });
 
     const untrackKeyboard = trackKeyboard();
+
+    // A failed load of the SQLite wasm is usually a dropped connection, and Evolu keeps
+    // the failed load until the page reloads. Reload once, when back online.
+    let reloadWhenOnline: (() => void) | undefined;
+    appPromise.then(
+      () => sessionStorage.removeItem(STARTUP_RELOAD_KEY),
+      (startupError: unknown) => {
+        if (!isSqliteWasmLoadFailure(startupError)) return;
+        if (sessionStorage.getItem(STARTUP_RELOAD_KEY)) return;
+        reloadWhenOnline = () => {
+          sessionStorage.setItem(STARTUP_RELOAD_KEY, '1');
+          location.reload();
+        };
+        if (navigator.onLine) reloadWhenOnline();
+        else addEventListener('online', reloadWhenOnline, { once: true });
+      },
+    );
+
     return () => {
       removeEventListener('load', register);
+      if (reloadWhenOnline) removeEventListener('online', reloadWhenOnline);
       untrackKeyboard();
     };
   });
@@ -78,9 +100,13 @@
   <AppGate {app}>
     {@render children()}
   </AppGate>
-{:catch}
+{:catch startupError}
   <main class="splash">
-    <p>The app couldn't start. See the console for details.</p>
+    {#if isSqliteWasmLoadFailure(startupError)}
+      <p>The app couldn't load. Check your connection, then reload.</p>
+    {:else}
+      <p>The app couldn't start. See the console for details.</p>
+    {/if}
     <button class="btn primary" onclick={() => location.reload()}>Reload</button>
   </main>
 {/await}

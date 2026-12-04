@@ -103,6 +103,47 @@ export const unknownErrorToError = (error: UnknownErrorLike): Error => {
   return result;
 };
 
+const SQLITE_WASM_COMPILE_ERROR = 'SqliteWasmCompileError';
+
+/**
+ * Whether the app failed to start because the SQLite wasm couldn't be loaded, such
+ * as Safari's `TypeError: Load failed` when the fetch got no response. Evolu wraps
+ * it in errors (`getOrThrow`, `UnknownError`), so it walks their causes.
+ */
+export const isSqliteWasmLoadFailure = (value: unknown, seen: Set<object> = new Set()): boolean => {
+  if (!value || typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  const { message, name, error, suppressed, errors, cause } = value as ErrorLikeFields;
+  if (
+    (value as { type?: unknown }).type === SQLITE_WASM_COMPILE_ERROR ||
+    message === SQLITE_WASM_COMPILE_ERROR ||
+    name === SQLITE_WASM_COMPILE_ERROR
+  )
+    return true;
+  const inner: unknown[] = [cause, error, suppressed];
+  if (Array.isArray(errors)) inner.push(...(errors as unknown[]));
+  return inner.some((item) => isSqliteWasmLoadFailure(item, seen));
+};
+
+/**
+ * A real `Error` for a failed app start. Evolu's `run.orThrow` throws a bare
+ * `Error("getOrThrow")` that hides the failure in its `cause`, so describe the cause
+ * in the message and keep the original as `cause`.
+ */
+export const startupFailureToError = (error: unknown): Error => {
+  const inner = error instanceof Error && error.message === 'getOrThrow' ? error.cause : error;
+  // An Evolu `UnknownError` carries the failure in `error`.
+  const failure =
+    inner && typeof inner === 'object' && (inner as { type?: unknown }).type === 'UnknownError'
+      ? (inner as UnknownErrorLike).error
+      : inner;
+  let detail = describe(failure) || 'no details';
+  if (detail.length > MAX_MESSAGE_LENGTH) detail = `${detail.slice(0, MAX_MESSAGE_LENGTH - 1)}…`;
+  const result = new Error(`Evolu failed to start: ${detail}`, { cause: error });
+  result.name = 'EvoluStartupError';
+  return result;
+};
+
 /** Browser features Evolu needs to run its local database. */
 export const missingEvoluCapabilities = (
   scope: {

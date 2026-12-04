@@ -59,6 +59,20 @@ self.addEventListener('fetch', (event) => {
       if (ASSETS.has(url.pathname)) {
         const cached = await cache.match(url.pathname);
         if (cached) return cached;
+        // Not cached (a failed install or an evicted entry): cache it now, so the next
+        // start, such as of the SQLite wasm, doesn't depend on the network.
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            event.waitUntil(cache.put(url.pathname, response.clone()).catch(() => {}));
+          }
+          return response;
+        } catch (error) {
+          // Offline: an older version's cache may still have it.
+          const older = await caches.match(url.pathname);
+          if (older) return older;
+          throw error;
+        }
       }
 
       try {

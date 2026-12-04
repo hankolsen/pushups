@@ -28,6 +28,7 @@ import { createRun } from '@evolu/web';
 import { captureException } from '@sentry/svelte';
 import { RELAY_URL } from '$app/env/public';
 import { DEFAULT_GOAL } from './domain/stats';
+import { isSqliteWasmLoadFailure, startupFailureToError } from './evolu-errors';
 import type { DateString } from './domain/dates';
 
 export const SessionId = /*#__PURE__*/ id('Session');
@@ -217,7 +218,16 @@ export const appPromise = run.orThrow(
 
 appPromise.catch((error: unknown) => {
   console.error('The app failed to start:', error);
-  captureException(error);
+  // Report the failure inside Evolu's generic `getOrThrow` wrapper, with the original attached.
+  captureException(startupFailureToError(error), {
+    tags: {
+      'evolu.startup_failure': isSqliteWasmLoadFailure(error) ? 'sqlite_wasm_load' : 'other',
+    },
+    extra: {
+      original: error,
+      online: typeof navigator === 'undefined' ? null : navigator.onLine,
+    },
+  });
 });
 
 export const evoluErrorToMessage = (error: EvoluError): string => {
