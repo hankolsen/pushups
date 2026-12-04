@@ -11,7 +11,14 @@ export interface AssetCacheDeps {
   readonly fetch: (request: Request) => Promise<Response>;
   /** Keeps the worker alive for background work, like `FetchEvent.waitUntil`. */
   readonly waitUntil: (promise: Promise<unknown>) => void;
+  /** Waits before retrying a failed download. Defaults to a timer. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
+
+/** How long to wait before retrying a download that got no response, such as Safari's `Load failed`. */
+export const RETRY_DELAY_MS = 500;
+
+const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * Caches each asset on its own, so one failed download doesn't throw away the rest
@@ -22,11 +29,51 @@ export interface AssetCacheDeps {
 export const precacheAssets = async (
   cache: Pick<Cache, 'add'>,
   pathnames: Iterable<string>,
+  {
+    retries = 1,
+    wait = defaultWait,
+  }: { retries?: number; wait?: (ms: number) => Promise<void> } = {},
 ): Promise<string[]> => {
-  const list = [...pathnames];
-  const results = await Promise.allSettled(list.map((pathname) => cache.add(pathname)));
-  return list.filter((_, index) => results[index].status === 'rejected');
+  let failed = [...pathnames];
+  for (let attempt = 0; attempt <= retries && failed.length > 0; attempt++) {
+    // A dropped mobile connection is often back a moment later, so retry what failed.
+    if (attempt > 0) await wait(RETRY_DELAY_MS * attempt);
+    const list = failed;
+    const results = await Promise.allSettled(list.map((pathname) => cache.add(pathname)));
+    failed = list.filter((_, index) => results[index].status === 'rejected');
+  }
+  return failed;
 };
+
+/**
+ * Copies assets that couldn't be downloaded from an older version's cache. Built asset
+ * names are content-hashed, so an unchanged file, such as the SQLite wasm across most
+ * releases, has the same path in both. Must run during install: activating deletes the
+ * older caches. Returns the paths no cache had.
+ */
+export const fillFromOlderCaches = async (
+  cache: Pick<Cache, 'put'>,
+  pathnames: Iterable<string>,
+  matchAnyCache: (pathname: string) => Promise<Response | undefined>,
+): Promise<string[]> => {
+  const missing: string[] = [];
+  for (const pathname of pathnames) {
+    const older = await matchAnyCache(pathname);
+    if (older?.ok) {
+      try {
+        await cache.put(pathname, older);
+        continue;
+      } catch {
+        // Fall through: report it as missing, it's cached on first use instead.
+      }
+    }
+    missing.push(pathname);
+  }
+  return missing;
+};
+
+/** Whether the path is the SQLite wasm (the only wasm the app builds), which Evolu needs to start. */
+export const isWasmAsset = (pathname: string) => pathname.endsWith('.wasm');
 
 /**
  * Serves a built asset from this version's cache, otherwise from the network (caching
@@ -42,7 +89,13 @@ export const respondWithAsset = async (
   if (cached) return cached;
   let response: Response;
   try {
-    response = await deps.fetch(request);
+    try {
+      response = await deps.fetch(request);
+    } catch {
+      // No response, such as Safari's `Load failed` on a dropped connection: retry once.
+      await (deps.wait ?? defaultWait)(RETRY_DELAY_MS);
+      response = await deps.fetch(request.clone());
+    }
   } catch (error) {
     // Offline or a dropped connection: an older version's cache may still have it.
     const older = await deps.matchAnyCache(pathname);

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { precacheAssets, respondWithAsset, type AssetCacheDeps } from './asset-cache';
+import {
+  fillFromOlderCaches,
+  isWasmAsset,
+  precacheAssets,
+  respondWithAsset,
+  type AssetCacheDeps,
+} from './asset-cache';
 
 const WASM = '/_app/immutable/assets/sqlite3.wasm';
 const request = () => new Request(`https://pushups.win${WASM}`);
@@ -9,6 +15,7 @@ const makeDeps = (overrides: Partial<AssetCacheDeps> = {}): AssetCacheDeps => ({
   matchAnyCache: vi.fn().mockResolvedValue(undefined),
   fetch: vi.fn().mockResolvedValue(new Response('network')),
   waitUntil: vi.fn(),
+  wait: vi.fn().mockResolvedValue(undefined),
   ...overrides,
 });
 
@@ -17,10 +24,50 @@ describe('precacheAssets', () => {
     const add = vi.fn((path: string) =>
       path === '/broken.png' ? Promise.reject(new TypeError('Load failed')) : Promise.resolve(),
     );
-    await expect(precacheAssets({ add }, [WASM, '/broken.png', '/app.js'])).resolves.toEqual([
-      '/broken.png',
+    const wait = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      precacheAssets({ add }, [WASM, '/broken.png', '/app.js'], { wait }),
+    ).resolves.toEqual(['/broken.png']);
+    // Three first tries, then one retry of the failed asset.
+    expect(add).toHaveBeenCalledTimes(4);
+    expect(wait).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches an asset whose first download failed when a retry succeeds', async () => {
+    const add = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Load failed'))
+      .mockResolvedValue(undefined);
+    const wait = vi.fn().mockResolvedValue(undefined);
+    await expect(precacheAssets({ add }, [WASM], { wait })).resolves.toEqual([]);
+    expect(add).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('fillFromOlderCaches', () => {
+  it("copies failed assets from an older version's cache and returns the rest", async () => {
+    const older = new Response('older wasm');
+    const put = vi.fn().mockResolvedValue(undefined);
+    const matchAnyCache = vi.fn((path: string) =>
+      Promise.resolve(path === WASM ? older : undefined),
+    );
+    await expect(fillFromOlderCaches({ put }, [WASM, '/app.js'], matchAnyCache)).resolves.toEqual([
+      '/app.js',
     ]);
-    expect(add).toHaveBeenCalledTimes(3);
+    expect(put).toHaveBeenCalledWith(WASM, older);
+  });
+
+  it('reports an asset as missing when copying it fails', async () => {
+    const put = vi.fn().mockRejectedValue(new Error('QuotaExceededError'));
+    const matchAnyCache = vi.fn().mockResolvedValue(new Response('older'));
+    await expect(fillFromOlderCaches({ put }, [WASM], matchAnyCache)).resolves.toEqual([WASM]);
+  });
+});
+
+describe('isWasmAsset', () => {
+  it('recognizes the SQLite wasm', () => {
+    expect(isWasmAsset(WASM)).toBe(true);
+    expect(isWasmAsset('/_app/immutable/workers/Db.worker.js')).toBe(false);
   });
 });
 
@@ -67,6 +114,21 @@ describe('respondWithAsset', () => {
     });
     const response = await respondWithAsset(request(), WASM, deps);
     expect(response.status).toBe(503);
+  });
+
+  it('retries a download that got no response before falling back', async () => {
+    const deps = makeDeps({
+      fetch: vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Load failed'))
+        .mockResolvedValue(new Response('network')),
+    });
+    const response = await respondWithAsset(request(), WASM, deps);
+    expect(await response.text()).toBe('network');
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+    expect(deps.wait).toHaveBeenCalledTimes(1);
+    expect(deps.matchAnyCache).not.toHaveBeenCalled();
+    expect(deps.cache.put).toHaveBeenCalledWith(WASM, expect.any(Response));
   });
 
   it('rethrows the network error when no cache has the asset', async () => {
