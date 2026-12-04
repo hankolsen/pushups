@@ -4,6 +4,7 @@
 import { self } from '$app/service-worker';
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
+import { precacheAssets, respondWithAsset } from '../lib/asset-cache';
 
 const CACHE = `pushups-${version}`;
 
@@ -26,7 +27,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await cache.addAll([...ASSETS]);
+      // One failed download mustn't abort the install and leave the SQLite wasm uncached.
+      const failed = await precacheAssets(cache, ASSETS);
+      if (failed.length > 0) console.warn('Assets not precached, caching on first use:', failed);
       const shell = await fetch(SHELL);
       if (shell.ok && !shell.redirected) await cache.put(SHELL, shell);
       await self.skipWaiting();
@@ -57,22 +60,14 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(CACHE);
 
       if (ASSETS.has(url.pathname)) {
-        const cached = await cache.match(url.pathname);
-        if (cached) return cached;
-        // Not cached (a failed install or an evicted entry): cache it now, so the next
-        // start, such as of the SQLite wasm, doesn't depend on the network.
-        try {
-          const response = await fetch(request);
-          if (response.ok) {
-            event.waitUntil(cache.put(url.pathname, response.clone()).catch(() => {}));
-          }
-          return response;
-        } catch (error) {
-          // Offline: an older version's cache may still have it.
-          const older = await caches.match(url.pathname);
-          if (older) return older;
-          throw error;
-        }
+        // Not cached (a failed download at install or an evicted entry): cache it now, so
+        // the next start, such as of the SQLite wasm, doesn't depend on the network.
+        return respondWithAsset(request, url.pathname, {
+          cache,
+          matchAnyCache: (pathname) => caches.match(pathname),
+          fetch: (req) => fetch(req),
+          waitUntil: (promise) => event.waitUntil(promise),
+        });
       }
 
       try {
