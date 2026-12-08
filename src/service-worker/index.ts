@@ -8,6 +8,7 @@ import {
   fillFromOlderCaches,
   isWasmAsset,
   precacheAssets,
+  resolveAssetPath,
   respondWithAsset,
 } from '../lib/asset-cache';
 
@@ -76,10 +77,12 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
 
-      if (ASSETS.has(url.pathname)) {
+      // The DbWorker fetches its own copy of the SQLite wasm, the same file as a listed one.
+      const pathname = resolveAssetPath(url.pathname, ASSETS);
+      if (ASSETS.has(pathname)) {
         // Not cached (a failed download at install or an evicted entry): cache it now, so
         // the next start, such as of the SQLite wasm, doesn't depend on the network.
-        return respondWithAsset(request, url.pathname, {
+        return respondWithAsset(request, pathname, {
           cache,
           matchAnyCache: (pathname) => caches.match(pathname),
           fetch: (req) => fetch(req),

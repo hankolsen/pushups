@@ -75,6 +75,32 @@ export const fillFromOlderCaches = async (
 /** Whether the path is the SQLite wasm (the only wasm the app builds), which Evolu needs to start. */
 export const isWasmAsset = (pathname: string) => pathname.endsWith('.wasm');
 
+const WASM_EXTENSION = '.wasm';
+
+/**
+ * The asset path a request is cached under. Vite builds the DbWorker separately and
+ * emits its own copy of the SQLite wasm as `workers/assets/<name>-<hash>.wasm`, which
+ * the manifest doesn't list. The DbWorker fetches that copy, so map it to the listed
+ * `assets/<name>.<hash>.wasm` with the same content hash; otherwise the wasm Evolu
+ * needs to start would always come from the network. Returns the path unchanged when
+ * it's listed or has no listed counterpart.
+ */
+export const resolveAssetPath = (pathname: string, assets: Iterable<string>): string => {
+  const list = [...assets];
+  if (list.includes(pathname)) return pathname;
+  if (!isWasmAsset(pathname) || !pathname.includes('/workers/')) return pathname;
+  const file = pathname.slice(pathname.lastIndexOf('/') + 1);
+  for (const asset of list) {
+    if (!isWasmAsset(asset)) continue;
+    // `<name>.<hash>.wasm`: the hash can contain `-` but not `.`, so split at the last dot.
+    const base = asset.slice(asset.lastIndexOf('/') + 1, -WASM_EXTENSION.length);
+    const dot = base.lastIndexOf('.');
+    if (dot <= 0) continue;
+    if (`${base.slice(0, dot)}-${base.slice(dot + 1)}${WASM_EXTENSION}` === file) return asset;
+  }
+  return pathname;
+};
+
 /**
  * Serves a built asset from this version's cache, otherwise from the network (caching
  * it for the next start), otherwise from any older version's cache. Rethrows the
