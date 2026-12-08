@@ -6,6 +6,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import {
   fillFromOlderCaches,
+  isImmutableWasm,
   isWasmAsset,
   precacheAssets,
   resolveAssetPath,
@@ -79,7 +80,9 @@ self.addEventListener('fetch', (event) => {
 
       // The DbWorker fetches its own copy of the SQLite wasm, the same file as a listed one.
       const pathname = resolveAssetPath(url.pathname, ASSETS);
-      if (ASSETS.has(pathname)) {
+      // A wasm the manifest doesn't list (and that maps to no listed one) is still
+      // content-hashed, so cache it under its own path on first use.
+      if (ASSETS.has(pathname) || isImmutableWasm(pathname)) {
         // Not cached (a failed download at install or an evicted entry): cache it now, so
         // the next start, such as of the SQLite wasm, doesn't depend on the network.
         return respondWithAsset(request, pathname, {

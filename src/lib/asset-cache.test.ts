@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   fillFromOlderCaches,
+  isImmutableWasm,
   isWasmAsset,
   precacheAssets,
   resolveAssetPath,
@@ -69,6 +70,18 @@ describe('isWasmAsset', () => {
   it('recognizes the SQLite wasm', () => {
     expect(isWasmAsset(WASM)).toBe(true);
     expect(isWasmAsset('/_app/immutable/workers/Db.worker.js')).toBe(false);
+  });
+});
+
+describe('isImmutableWasm', () => {
+  it("recognizes the build's wasm, including the DbWorker's own copy", () => {
+    expect(isImmutableWasm(WASM)).toBe(true);
+    expect(isImmutableWasm('/_app/immutable/workers/assets/sqlite3-Other123.wasm')).toBe(true);
+  });
+
+  it('rejects other files and wasm outside the build output', () => {
+    expect(isImmutableWasm('/_app/immutable/workers/Db.worker-DFUNM2P_.js')).toBe(false);
+    expect(isImmutableWasm('/static/sqlite3.wasm')).toBe(false);
   });
 });
 
@@ -154,6 +167,30 @@ describe('respondWithAsset', () => {
     expect(deps.wait).toHaveBeenCalledTimes(1);
     expect(deps.matchAnyCache).not.toHaveBeenCalled();
     expect(deps.cache.put).toHaveBeenCalledWith(WASM, expect.any(Response));
+  });
+
+  it('caches an unlisted worker wasm under its own path and serves it offline', async () => {
+    const workerWasm = '/_app/immutable/workers/assets/sqlite3-Other123.wasm';
+    const workerRequest = new Request(`https://pushups.win${workerWasm}`);
+    const store = new Map<string, Response>();
+    const cache = {
+      match: vi.fn((path: string) => Promise.resolve(store.get(path)?.clone())),
+      put: vi.fn((path: string, response: Response) => {
+        store.set(path, response);
+        return Promise.resolve();
+      }),
+    };
+    const online = makeDeps({ cache: cache as unknown as AssetCacheDeps['cache'] });
+    await respondWithAsset(workerRequest, workerWasm, online);
+    expect(cache.put).toHaveBeenCalledWith(workerWasm, expect.any(Response));
+
+    const offline = makeDeps({
+      cache: cache as unknown as AssetCacheDeps['cache'],
+      fetch: vi.fn().mockRejectedValue(new TypeError('Load failed')),
+    });
+    const response = await respondWithAsset(workerRequest, workerWasm, offline);
+    expect(await response.text()).toBe('network');
+    expect(offline.fetch).not.toHaveBeenCalled();
   });
 
   it('rethrows the network error when no cache has the asset', async () => {
