@@ -77,6 +77,17 @@ export const isWasmAsset = (pathname: string) => pathname.endsWith('.wasm');
 
 const WASM_EXTENSION = '.wasm';
 
+/** Where the build emits its content-hashed files, which never change at a given path. */
+const IMMUTABLE_PREFIX = '/_app/immutable/';
+
+/**
+ * Whether the path is a content-hashed wasm the build emitted, such as the DbWorker's
+ * own copy of the SQLite wasm. Even when it has no listed counterpart to map to, it's
+ * safe to serve from the cache, so Evolu's start doesn't depend on the network.
+ */
+export const isImmutableWasm = (pathname: string) =>
+  pathname.includes(IMMUTABLE_PREFIX) && isWasmAsset(pathname);
+
 /**
  * The asset path a request is cached under. Vite builds the DbWorker separately and
  * emits its own copy of the SQLite wasm as `workers/assets/<name>-<hash>.wasm`, which
@@ -128,7 +139,7 @@ export const respondWithAsset = async (
     if (older) return older;
     throw error;
   }
-  if (response.ok) {
+  if (response.ok && !response.redirected) {
     deps.waitUntil(deps.cache.put(pathname, response.clone()).catch(() => {}));
     return response;
   }
