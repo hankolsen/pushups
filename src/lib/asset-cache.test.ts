@@ -3,6 +3,7 @@ import {
   fillFromOlderCaches,
   isWasmAsset,
   precacheAssets,
+  resolveAssetPath,
   respondWithAsset,
   type AssetCacheDeps,
 } from './asset-cache';
@@ -68,6 +69,30 @@ describe('isWasmAsset', () => {
   it('recognizes the SQLite wasm', () => {
     expect(isWasmAsset(WASM)).toBe(true);
     expect(isWasmAsset('/_app/immutable/workers/Db.worker.js')).toBe(false);
+  });
+});
+
+describe('resolveAssetPath', () => {
+  const listed = '/_app/immutable/assets/sqlite3.Cd6-Pjb9.wasm';
+  const assets = new Set([listed, '/_app/immutable/workers/Db.worker-DFUNM2P_.js']);
+
+  it("maps the DbWorker's copy of the wasm to the listed one with the same hash", () => {
+    expect(resolveAssetPath('/_app/immutable/workers/assets/sqlite3-Cd6-Pjb9.wasm', assets)).toBe(
+      listed,
+    );
+  });
+
+  it('keeps listed and other paths unchanged', () => {
+    expect(resolveAssetPath(listed, assets)).toBe(listed);
+    expect(resolveAssetPath('/_app/immutable/workers/Db.worker-DFUNM2P_.js', assets)).toBe(
+      '/_app/immutable/workers/Db.worker-DFUNM2P_.js',
+    );
+    expect(resolveAssetPath('/favicon.svg', assets)).toBe('/favicon.svg');
+  });
+
+  it('keeps a worker wasm whose hash matches no listed asset unchanged', () => {
+    const other = '/_app/immutable/workers/assets/sqlite3-Other123.wasm';
+    expect(resolveAssetPath(other, assets)).toBe(other);
   });
 });
 
