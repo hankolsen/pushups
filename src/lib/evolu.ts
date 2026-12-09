@@ -225,7 +225,7 @@ const createApp = () =>
 // oxlint-disable-next-line evolu/require-pure-annotation -- Creates the application singleton.
 export const appPromise = prepareSqliteWasm({
   wasmUrl: sqliteWasmUrl,
-  fetch: (url) => fetch(url),
+  fetch: (url, init) => fetch(url, init),
   wait: (ms) => new Promise<void>((done) => setTimeout(done, ms)),
   registerServiceWorker: () => registerServiceWorker(`${resolve('/')}service-worker.js`),
   serviceWorker: typeof navigator === 'undefined' ? undefined : navigator.serviceWorker,

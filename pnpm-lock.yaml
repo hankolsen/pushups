@@ -112,6 +112,9 @@ importers:
       '@evolu/common':
         specifier: ^8.30.0
         version: 8.30.0
+      '@evolu/sqlite-wasm':
+        specifier: 3.54.1-build4
+        version: 3.54.1-build4(@evolu/common@8.30.0)
       '@evolu/svelte':
         specifier: ^3.2.0
         version: 3.2.0(@evolu/common@8.30.0)(@evolu/web@3.9.1(@evolu/common@8.30.0))(svelte@5.59.2(@typescript-eslint/types@8.74.0))

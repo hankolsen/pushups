@@ -3,6 +3,7 @@ import {
   CONTROLLER_TIMEOUT_MS,
   prepareSqliteWasm,
   WASM_ATTEMPTS,
+  WASM_TIMEOUT_MS,
   type SqliteWasmPreflightDeps,
 } from './sqlite-wasm-preflight';
 
@@ -39,7 +40,7 @@ describe('prepareSqliteWasm', () => {
       controlled: true,
     });
     expect(deps.registerServiceWorker).toHaveBeenCalledOnce();
-    expect(deps.fetch).toHaveBeenCalledWith(WASM);
+    expect(vi.mocked(deps.fetch).mock.calls[0]?.[0]).toBe(WASM);
   });
 
   it("retries after Safari's Load failed", async () => {
@@ -110,5 +111,23 @@ describe('prepareSqliteWasm', () => {
       lastError: 'TypeError: Load failed',
     });
     expect(deps.fetch).toHaveBeenCalledTimes(WASM_ATTEMPTS);
+  });
+
+  it('gives up on a stalled download instead of hanging', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort());
+    const fetch = vi.fn((_url: unknown, init?: { signal?: AbortSignal }) =>
+      init?.signal?.aborted
+        ? Promise.reject(new Error('timed out'))
+        : new Promise<Response>(() => {}),
+    );
+    try {
+      await expect(prepareSqliteWasm(makeDeps({ fetch }))).resolves.toMatchObject({
+        ok: false,
+        attempts: WASM_ATTEMPTS,
+      });
+      expect(timeout).toHaveBeenCalledWith(WASM_TIMEOUT_MS);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });

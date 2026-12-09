@@ -12,7 +12,7 @@
 export interface SqliteWasmPreflightDeps {
   /** The SQLite wasm URL, the same file the DbWorker fetches. */
   readonly wasmUrl: URL | string;
-  readonly fetch: (url: URL | string) => Promise<Response>;
+  readonly fetch: (url: URL | string, init?: { signal?: AbortSignal }) => Promise<Response>;
   /** Waits the given milliseconds. */
   readonly wait: (ms: number) => Promise<void>;
   /** Registers the service worker; resolves `undefined` when unsupported or failed. */
@@ -38,6 +38,8 @@ export interface SqliteWasmPreflightResult {
 export const CONTROLLER_TIMEOUT_MS = 3000;
 /** Downloads of the wasm to try before letting Evolu try on its own. */
 export const WASM_ATTEMPTS = 4;
+/** Gives up on one download, body included, so a stalled connection can't block the start. */
+export const WASM_TIMEOUT_MS = 10_000;
 /** The delay before the n-th retry is this times n. */
 export const WASM_RETRY_DELAY_MS = 500;
 
@@ -82,7 +84,9 @@ export const prepareSqliteWasm = async (
   for (let attempt = 1; attempt <= WASM_ATTEMPTS; attempt++) {
     if (attempt > 1) await deps.wait(WASM_RETRY_DELAY_MS * (attempt - 1));
     try {
-      const response = await deps.fetch(deps.wasmUrl);
+      const response = await deps.fetch(deps.wasmUrl, {
+        signal: AbortSignal.timeout(WASM_TIMEOUT_MS),
+      });
       // Drain the body so the service worker finishes caching the whole file.
       if (response.ok) {
         await response.arrayBuffer();
