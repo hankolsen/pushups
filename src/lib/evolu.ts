@@ -25,10 +25,14 @@ import {
 } from '@evolu/common';
 import { evoluSvelteDeps } from '@evolu/svelte';
 import { createRun } from '@evolu/web';
+import { sqliteWasmUrl } from '@evolu/sqlite-wasm';
 import { captureException } from '@sentry/svelte';
 import { RELAY_URL } from '$app/env/public';
+import { resolve } from '$app/paths';
 import { DEFAULT_GOAL } from './domain/stats';
 import { isSqliteWasmLoadFailure, startupFailureToError } from './evolu-errors';
+import { registerServiceWorker } from './service-worker-registration';
+import { prepareSqliteWasm, type SqliteWasmPreflightResult } from './sqlite-wasm-preflight';
 import type { DateString } from './domain/dates';
 
 export const SessionId = /*#__PURE__*/ id('Session');
@@ -196,8 +200,11 @@ export const syncState = run.deps.syncState;
 // Without a relay of your own, Evolu syncs through its free testing relay, which may delete data.
 // Set RELAY_URL (e.g. wss://relay.example.com) to sync through your own.
 
-// oxlint-disable-next-line evolu/require-pure-annotation -- Creates the application singleton.
-export const appPromise = run.orThrow(
+// Evolu's DbWorker fetches the SQLite wasm once and keeps a failed load until a reload,
+// so make sure the service worker controls the page and has the wasm cached first.
+let sqliteWasmPreflight: SqliteWasmPreflightResult | undefined;
+
+const createApp = () =>
   createEvoluApp(Schema, {
     appName: AppName.orThrow('pushups'),
     // No prompt at start. The device database key is public, which is fine for
@@ -213,8 +220,20 @@ export const appPromise = run.orThrow(
         }
       : {}),
     indexes: (create) => [create('sessionDate').on('session').column('date')],
-  }),
-);
+  });
+
+// oxlint-disable-next-line evolu/require-pure-annotation -- Creates the application singleton.
+export const appPromise = prepareSqliteWasm({
+  wasmUrl: sqliteWasmUrl,
+  fetch: (url, init) => fetch(url, init),
+  wait: (ms) => new Promise<void>((done) => setTimeout(done, ms)),
+  registerServiceWorker: () => registerServiceWorker(`${resolve('/')}service-worker.js`),
+  serviceWorker: typeof navigator === 'undefined' ? undefined : navigator.serviceWorker,
+}).then((result) => {
+  sqliteWasmPreflight = result;
+  if (!result.ok) console.warn('The SQLite wasm could not be downloaded before start:', result);
+  return run.orThrow(createApp());
+});
 
 appPromise.catch((error: unknown) => {
   console.error('The app failed to start:', error);
@@ -226,6 +245,7 @@ appPromise.catch((error: unknown) => {
     extra: {
       original: error,
       online: typeof navigator === 'undefined' ? null : navigator.onLine,
+      sqliteWasmPreflight,
     },
   });
 });
