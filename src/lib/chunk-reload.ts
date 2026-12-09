@@ -13,13 +13,15 @@
 export const CHUNK_RELOAD_KEY = 'pushups:chunk-reload';
 
 // Safari, Chrome and Firefox wordings for a failed dynamic import, the WebKit and Chrome
-// wordings for a chunk served as HTML (the SPA fallback), plus Vite's CSS preload.
+// WebKit, Chrome and Firefox wordings for a chunk served as HTML (the SPA fallback), plus
+// Vite's CSS preload.
 const CHUNK_LOAD_PATTERNS = [
   /Importing a module script failed/i,
   /Failed to fetch dynamically imported module/i,
   /error loading dynamically imported module/i,
   /is not a valid JavaScript MIME type/i,
   /Expected a JavaScript(-or-Wasm)? module script/i,
+  /blocked because of a disallowed MIME type/i,
   /Unable to preload CSS/i,
 ];
 

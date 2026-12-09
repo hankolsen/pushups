@@ -54,6 +54,13 @@ describe('isChunkLoadError', () => {
         ),
       ),
     ).toBe(true);
+    expect(
+      isChunkLoadError(
+        new TypeError(
+          'Loading module from "https://pushups.win/_app/immutable/nodes/1.CH4Uql6e.js" was blocked because of a disallowed MIME type ("text/html").',
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('reloads once for a chunk served as HTML', () => {
