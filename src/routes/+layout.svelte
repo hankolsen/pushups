@@ -3,7 +3,6 @@
   import { storeState } from '@evolu/svelte';
   import { captureException } from '@sentry/svelte';
   import { onMount } from 'svelte';
-  import { resolve } from '$app/paths';
   import { updated } from '$app/state';
   import type { LayoutProps } from './$types';
   import AppGate from '#lib/components/AppGate.svelte';
@@ -18,21 +17,20 @@
   } from '#lib/evolu-errors.js';
   import { trackKeyboard } from '#lib/keyboard.js';
   import { pwa } from '#lib/pwa.svelte.js';
-  import { registerServiceWorker } from '#lib/service-worker-registration.js';
 
   let { children }: LayoutProps = $props();
 
   const error = storeState(evoluError);
 
   const STARTUP_RELOAD_KEY = 'pushups:startup-reload';
+  // A reload after a failed wasm load usually recovers, now that the service worker caches it.
+  const MAX_STARTUP_RELOADS = 2;
 
   onMount(() => {
     void pwa.keepData();
 
-    // Like SvelteKit's own registration, wait for the page to load so it doesn't compete with it.
-    const register = () => void registerServiceWorker(`${resolve('/')}service-worker.js`);
-    if (document.readyState === 'complete') register();
-    else addEventListener('load', register, { once: true });
+    // The service worker is registered before Evolu starts (see `appPromise` in evolu.ts),
+    // so the SQLite wasm the DbWorker fetches comes from its cache.
 
     const untrackKeyboard = trackKeyboard();
 
@@ -47,9 +45,10 @@
       },
       (startupError: unknown) => {
         if (!isSqliteWasmLoadFailure(startupError)) return;
-        if (sessionStorage.getItem(STARTUP_RELOAD_KEY)) return;
+        const reloads = Number(sessionStorage.getItem(STARTUP_RELOAD_KEY)) || 0;
+        if (reloads >= MAX_STARTUP_RELOADS) return;
         reloadWhenOnline = () => {
-          sessionStorage.setItem(STARTUP_RELOAD_KEY, '1');
+          sessionStorage.setItem(STARTUP_RELOAD_KEY, String(reloads + 1));
           location.reload();
         };
         if (navigator.onLine) reloadWhenOnline();
@@ -58,7 +57,6 @@
     );
 
     return () => {
-      removeEventListener('load', register);
       if (reloadWhenOnline) removeEventListener('online', reloadWhenOnline);
       untrackKeyboard();
     };
