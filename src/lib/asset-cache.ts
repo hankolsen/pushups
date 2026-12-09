@@ -20,6 +20,19 @@ export const RETRY_DELAY_MS = 500;
 
 const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// A dropped mobile connection is often back a moment later, so retry once.
+const retryOnce = async <T>(
+  run: () => Promise<T>,
+  wait: (ms: number) => Promise<void>,
+): Promise<T> => {
+  try {
+    return await run();
+  } catch {
+    await wait(RETRY_DELAY_MS);
+    return run();
+  }
+};
+
 /**
  * Caches each asset on its own, so one failed download doesn't throw away the rest
  * (which `cache.addAll` does) and the SQLite wasm is cached even when another asset
@@ -29,26 +42,20 @@ const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
 export const precacheAssets = async (
   cache: Pick<Cache, 'add'>,
   pathnames: Iterable<string>,
-  {
-    retries = 1,
-    wait = defaultWait,
-  }: { retries?: number; wait?: (ms: number) => Promise<void> } = {},
+  { wait = defaultWait }: { wait?: (ms: number) => Promise<void> } = {},
 ): Promise<string[]> => {
-  let failed = [...pathnames];
-  for (let attempt = 0; attempt <= retries && failed.length > 0; attempt++) {
-    // A dropped mobile connection is often back a moment later, so retry what failed.
-    if (attempt > 0) await wait(RETRY_DELAY_MS * attempt);
-    const list = failed;
-    const results = await Promise.allSettled(list.map((pathname) => cache.add(pathname)));
-    failed = list.filter((_, index) => results[index].status === 'rejected');
-  }
-  return failed;
+  const list = [...pathnames];
+  const results = await Promise.allSettled(
+    list.map((pathname) => retryOnce(() => cache.add(pathname), wait)),
+  );
+  return list.filter((_, index) => results[index].status === 'rejected');
 };
 
 /**
  * Copies assets that couldn't be downloaded from an older version's cache. Built asset
  * names are content-hashed, so an unchanged file, such as the SQLite wasm across most
- * releases, has the same path in both. Must run during install: activating deletes the
+ * releases, has the same path in both. Unhashed files, such as the icons, are never
+ * copied: an older copy may be stale. Must run during install: activating deletes the
  * older caches. Returns the paths no cache had.
  */
 export const fillFromOlderCaches = async (
@@ -58,7 +65,7 @@ export const fillFromOlderCaches = async (
 ): Promise<string[]> => {
   const missing: string[] = [];
   for (const pathname of pathnames) {
-    const older = await matchAnyCache(pathname);
+    const older = isImmutable(pathname) ? await matchAnyCache(pathname) : undefined;
     if (older?.ok) {
       try {
         await cache.put(pathname, older);
@@ -72,21 +79,28 @@ export const fillFromOlderCaches = async (
   return missing;
 };
 
-/** Whether the path is the SQLite wasm (the only wasm the app builds), which Evolu needs to start. */
-export const isWasmAsset = (pathname: string) => pathname.endsWith('.wasm');
-
 const WASM_EXTENSION = '.wasm';
+
+/** Whether the path is the SQLite wasm (the only wasm the app builds), which Evolu needs to start. */
+const isWasmAsset = (pathname: string) => pathname.endsWith(WASM_EXTENSION);
 
 /** Where the build emits its content-hashed files, which never change at a given path. */
 const IMMUTABLE_PREFIX = '/_app/immutable/';
+
+const isImmutable = (pathname: string) => pathname.includes(IMMUTABLE_PREFIX);
 
 /**
  * Whether the path is a content-hashed wasm the build emitted, such as the DbWorker's
  * own copy of the SQLite wasm. Even when it has no listed counterpart to map to, it's
  * safe to serve from the cache, so Evolu's start doesn't depend on the network.
  */
-export const isImmutableWasm = (pathname: string) =>
-  pathname.includes(IMMUTABLE_PREFIX) && isWasmAsset(pathname);
+export const isImmutableWasm = (pathname: string) => isImmutable(pathname) && isWasmAsset(pathname);
+
+/**
+ * Whether activating the new worker is safe. Without the SQLite wasm cached, taking over
+ * would delete the only cached copies the app can start from.
+ */
+export const shouldSkipWaiting = (missing: Iterable<string>) => ![...missing].some(isWasmAsset);
 
 /**
  * The asset path a request is cached under. Vite builds the DbWorker separately and
@@ -124,18 +138,15 @@ export const respondWithAsset = async (
 ): Promise<Response> => {
   const cached = await deps.cache.match(pathname);
   if (cached) return cached;
+  // Only content-hashed files may come from an older version's cache; others may be stale.
+  const fromOlder = async () => (isImmutable(pathname) ? deps.matchAnyCache(pathname) : undefined);
   let response: Response;
   try {
-    try {
-      response = await deps.fetch(request);
-    } catch {
-      // No response, such as Safari's `Load failed` on a dropped connection: retry once.
-      await (deps.wait ?? defaultWait)(RETRY_DELAY_MS);
-      response = await deps.fetch(request.clone());
-    }
+    // No response, such as Safari's `Load failed` on a dropped connection: retry once.
+    response = await retryOnce(() => deps.fetch(request), deps.wait ?? defaultWait);
   } catch (error) {
     // Offline or a dropped connection: an older version's cache may still have it.
-    const older = await deps.matchAnyCache(pathname);
+    const older = await fromOlder();
     if (older) return older;
     throw error;
   }
@@ -144,5 +155,5 @@ export const respondWithAsset = async (
     return response;
   }
   // An error response (e.g. a 5xx from the edge) can't compile either; prefer a cached copy.
-  return (await deps.matchAnyCache(pathname)) ?? response;
+  return (await fromOlder()) ?? response;
 };

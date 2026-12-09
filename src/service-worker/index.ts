@@ -7,10 +7,10 @@ import { assets, immutable } from '$app/manifest';
 import {
   fillFromOlderCaches,
   isImmutableWasm,
-  isWasmAsset,
   precacheAssets,
   resolveAssetPath,
   respondWithAsset,
+  shouldSkipWaiting,
 } from '../lib/asset-cache';
 
 const CACHE = `pushups-${version}`;
@@ -45,13 +45,9 @@ self.addEventListener('install', (event) => {
       if (missing.length > 0) console.warn('Assets not precached, caching on first use:', missing);
       const shell = await fetch(SHELL);
       if (shell.ok && !shell.redirected) await cache.put(SHELL, shell);
-      // Without the SQLite wasm, taking over now would delete the only cached copies the
-      // app can start from. Wait instead, until every tab of the old version is closed.
-      if (missing.some(isWasmAsset)) {
-        console.warn('SQLite wasm not cached, waiting to activate:', missing.filter(isWasmAsset));
-        return;
-      }
-      await self.skipWaiting();
+      // Otherwise wait to activate, until every tab of the old version is closed.
+      if (shouldSkipWaiting(missing)) await self.skipWaiting();
+      else console.warn('SQLite wasm not cached, waiting to activate:', missing);
     })(),
   );
 });

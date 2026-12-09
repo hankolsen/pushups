@@ -4,18 +4,18 @@ import { captureException } from '@sentry/svelte';
 // Crawlers can't use a service worker anyway, so that rejection is expected and harmless.
 const CRAWLER_REJECTION = 'Rejected';
 
-export const isCrawlerRejection = (error: unknown) =>
+const isCrawlerRejection = (error: unknown) =>
   error instanceof Error && error.message === CRAWLER_REJECTION;
 
 // An app's embedded browser on iOS (WKWebView) reports WebKit but, unlike Safari, no `Safari/` token.
-export const isIosInAppWebView = (userAgent: string) =>
+const isIosInAppWebView = (userAgent: string) =>
   /\b(iPhone|iPad|iPod)\b/.test(userAgent) &&
   /AppleWebKit\//.test(userAgent) &&
   !/Safari\//.test(userAgent);
 
 // WKWebView only runs service workers for the host app's App-Bound Domains, so elsewhere
 // WebKit can't load the script and rejects with "Script <url> load failed".
-export const isWebViewScriptLoadFailure = (error: unknown, userAgent: string) =>
+const isWebViewScriptLoadFailure = (error: unknown, userAgent: string) =>
   error instanceof TypeError && /load failed/i.test(error.message) && isIosInAppWebView(userAgent);
 
 // Replaces SvelteKit's inline registration (`serviceWorker.register: false` in vite.config.ts),

@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   fillFromOlderCaches,
   isImmutableWasm,
-  isWasmAsset,
   precacheAssets,
   resolveAssetPath,
   respondWithAsset,
+  shouldSkipWaiting,
   type AssetCacheDeps,
 } from './asset-cache';
 
@@ -59,6 +59,15 @@ describe('fillFromOlderCaches', () => {
     expect(put).toHaveBeenCalledWith(WASM, older);
   });
 
+  it('never copies an unhashed file, which may be stale', async () => {
+    const put = vi.fn();
+    const matchAnyCache = vi.fn().mockResolvedValue(new Response('older'));
+    await expect(fillFromOlderCaches({ put }, ['/favicon.svg'], matchAnyCache)).resolves.toEqual([
+      '/favicon.svg',
+    ]);
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('reports an asset as missing when copying it fails', async () => {
     const put = vi.fn().mockRejectedValue(new Error('QuotaExceededError'));
     const matchAnyCache = vi.fn().mockResolvedValue(new Response('older'));
@@ -66,10 +75,11 @@ describe('fillFromOlderCaches', () => {
   });
 });
 
-describe('isWasmAsset', () => {
-  it('recognizes the SQLite wasm', () => {
-    expect(isWasmAsset(WASM)).toBe(true);
-    expect(isWasmAsset('/_app/immutable/workers/Db.worker.js')).toBe(false);
+describe('shouldSkipWaiting', () => {
+  it('waits to activate only when the SQLite wasm is missing', () => {
+    expect(shouldSkipWaiting([])).toBe(true);
+    expect(shouldSkipWaiting(['/app.js'])).toBe(true);
+    expect(shouldSkipWaiting(['/app.js', WASM])).toBe(false);
   });
 });
 
@@ -144,6 +154,17 @@ describe('respondWithAsset', () => {
     });
     await expect(respondWithAsset(request(), WASM, deps)).resolves.toBe(older);
     expect(deps.cache.put).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to an older cache for an unhashed file', async () => {
+    const deps = makeDeps({
+      fetch: vi.fn().mockRejectedValue(new TypeError('Load failed')),
+      matchAnyCache: vi.fn().mockResolvedValue(new Response('older')),
+    });
+    await expect(
+      respondWithAsset(new Request('https://pushups.win/favicon.svg'), '/favicon.svg', deps),
+    ).rejects.toThrow('Load failed');
+    expect(deps.matchAnyCache).not.toHaveBeenCalled();
   });
 
   it('returns the error response when no cache has the asset', async () => {

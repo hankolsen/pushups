@@ -8,7 +8,12 @@
   import type { LayoutProps } from './$types';
   import AppGate from '#lib/components/AppGate.svelte';
   import Splash from '#lib/components/Splash.svelte';
-  import { CHUNK_RELOAD_KEY } from '#lib/chunk-reload.js';
+  import {
+    browserReloadDeps,
+    CHUNK_RELOAD_KEY,
+    safeSessionStorage,
+    scheduleReloadOnce,
+  } from '#lib/chunk-reload.js';
   import { appPromise, evoluError, evoluErrorToMessage } from '#lib/evolu.js';
   import {
     isSqliteWasmLoadFailure,
@@ -24,8 +29,6 @@
 
   const error = storeState(evoluError);
 
-  const STARTUP_RELOAD_KEY = 'pushups:startup-reload';
-
   onMount(() => {
     void pwa.keepData();
 
@@ -38,28 +41,16 @@
 
     // A failed load of the SQLite wasm is usually a dropped connection, and Evolu keeps
     // the failed load until the page reloads. Reload once, when back online.
-    let reloadWhenOnline: (() => void) | undefined;
-    appPromise.then(
-      () => {
-        sessionStorage.removeItem(STARTUP_RELOAD_KEY);
-        // Started fine, so a later failed chunk load (e.g. after the next deploy) may reload again.
-        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-      },
+    void appPromise.then(
+      // Started fine, so a later failure (e.g. after the next deploy) may reload again.
+      () => safeSessionStorage.removeItem(CHUNK_RELOAD_KEY),
       (startupError: unknown) => {
-        if (!isSqliteWasmLoadFailure(startupError)) return;
-        if (sessionStorage.getItem(STARTUP_RELOAD_KEY)) return;
-        reloadWhenOnline = () => {
-          sessionStorage.setItem(STARTUP_RELOAD_KEY, '1');
-          location.reload();
-        };
-        if (navigator.onLine) reloadWhenOnline();
-        else addEventListener('online', reloadWhenOnline, { once: true });
+        if (isSqliteWasmLoadFailure(startupError)) scheduleReloadOnce(browserReloadDeps);
       },
     );
 
     return () => {
       removeEventListener('load', register);
-      if (reloadWhenOnline) removeEventListener('online', reloadWhenOnline);
       untrackKeyboard();
     };
   });

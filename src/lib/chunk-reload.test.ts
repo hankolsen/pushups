@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHUNK_RELOAD_KEY, isChunkLoadError, scheduleChunkReload } from './chunk-reload';
+import {
+  CHUNK_RELOAD_KEY,
+  isChunkLoadError,
+  safeSessionStorage,
+  scheduleChunkReload,
+  scheduleReloadOnce,
+} from './chunk-reload';
 
 const makeDeps = ({ online = true, stored = null as string | null } = {}) => {
   const values = new Map<string, string>();
@@ -67,5 +73,35 @@ describe('scheduleChunkReload', () => {
     const { deps } = makeDeps();
     expect(scheduleChunkReload(new Error('boom'), deps)).toBe(false);
     expect(deps.reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleReloadOnce', () => {
+  it('reloads once, then refuses', () => {
+    const { deps } = makeDeps();
+    expect(scheduleReloadOnce(deps)).toBe(true);
+    expect(scheduleReloadOnce(deps)).toBe(false);
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('safeSessionStorage', () => {
+  it('reads as "already reloaded" when storage throws', () => {
+    const blocked = new Error('SecurityError');
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => {
+        throw blocked;
+      },
+      setItem: () => {
+        throw blocked;
+      },
+      removeItem: () => {
+        throw blocked;
+      },
+    });
+    expect(safeSessionStorage.getItem(CHUNK_RELOAD_KEY)).toBe('1');
+    expect(() => safeSessionStorage.setItem(CHUNK_RELOAD_KEY, '1')).not.toThrow();
+    expect(() => safeSessionStorage.removeItem(CHUNK_RELOAD_KEY)).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });
