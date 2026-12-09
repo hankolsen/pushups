@@ -3,16 +3,23 @@
  * script failed." on a dropped mobile connection right after a deploy. A new release's
  * content-hashed chunks can't be in an older version's cache, so the service worker has
  * no fallback and the import rejects. Reloading once fetches a consistent set of files.
+ *
+ * A chunk removed by a deploy isn't a 404 either: Cloudflare's single-page-application
+ * fallback serves `index.html` in its place, which the browser rejects as a module script
+ * with the wrong (`text/html`) MIME type.
  */
 
 /** Set while a reload for a failed chunk is pending, so a persistent failure doesn't loop. */
 export const CHUNK_RELOAD_KEY = 'pushups:chunk-reload';
 
-// Safari, Chrome and Firefox wordings for a failed dynamic import, plus Vite's CSS preload.
+// Safari, Chrome and Firefox wordings for a failed dynamic import, the WebKit and Chrome
+// wordings for a chunk served as HTML (the SPA fallback), plus Vite's CSS preload.
 const CHUNK_LOAD_PATTERNS = [
   /Importing a module script failed/i,
   /Failed to fetch dynamically imported module/i,
   /error loading dynamically imported module/i,
+  /is not a valid JavaScript MIME type/i,
+  /Expected a JavaScript(-or-Wasm)? module script/i,
   /Unable to preload CSS/i,
 ];
 

@@ -39,6 +39,32 @@ describe('isChunkLoadError', () => {
     expect(isChunkLoadError(new TypeError('error loading dynamically imported module'))).toBe(true);
   });
 
+  it('recognizes a removed chunk served as HTML by the SPA fallback', () => {
+    expect(
+      isChunkLoadError(
+        new TypeError(
+          "'text/html' is not a valid JavaScript MIME type for module script 'https://pushups.win/_app/immutable/nodes/1.CH4Uql6e.js'.",
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isChunkLoadError(
+        new TypeError(
+          'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('reloads once for a chunk served as HTML', () => {
+    const { deps } = makeDeps();
+    const error = new TypeError(
+      "'text/html' is not a valid JavaScript MIME type for module script 'https://pushups.win/_app/immutable/nodes/1.CH4Uql6e.js'.",
+    );
+    expect(scheduleChunkReload(error, deps)).toBe(true);
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores other errors', () => {
     expect(isChunkLoadError(new TypeError('Load failed'))).toBe(false);
     expect(isChunkLoadError('Importing a module script failed.')).toBe(false);
